@@ -1,0 +1,2211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=3.0,user-scalable=yes">
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+/* 通用样式（三个报表共用） */
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+body{padding:8px;background:#f4f4f4;font-size:13px}
+.tab-bar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px}
+.tab{background:#fff;padding:10px 0;text-align:center;border-radius:6px;cursor:pointer;font-size:14px}
+.tab.active{background:#007bff;color:#fff}
+.report{display:none;background:#fff;border-radius:8px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,0.1)}
+.report.show{display:block}
+.title{text-align:center;font-weight:bold;font-size:16px;margin:8px 0}
+/* 头部响应式布局 */
+.head{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.head .item{display:flex;flex-direction:column;gap:2px}
+.head label{font-size:11px;color:#333;white-space:nowrap}
+.section-wrap{display:flex;align-items:center;gap:8px;margin:12px 0 6px;flex-wrap:wrap}
+.section{font-weight:bold;font-size:14px;margin:0}
+.clear-btn-sm{background:#ff4d4f;color:#fff;border:none;border-radius:4px;padding:2px 6px;font-size:11px;cursor:pointer}
+.weight-box{margin:8px 0;overflow:hidden}
+.weight-table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
+.weight-table th,.weight-table td{border:1px solid #ccc;padding:4px 2px;text-align:center}
+.weight-table th{background:#f8f8f8}
+.g-wrap{display:flex;align-items:center;justify-content:center;gap:2px}
+.arrow-mark{font-size:14px;color:#f00;font-weight:bold}
+.avg-row{display:flex;align-items:center;gap:3px;margin:5px 0;flex-wrap:nowrap;font-size:12px;white-space:nowrap}
+.weight-bottom{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+.weight-bottom>div{display:flex;align-items:center;gap:4px}
+.table{width:100%;border-collapse:collapse;margin:8px 0;font-size:11px}
+.table th,.table td{border:1px solid #ccc;padding:4px 2px;text-align:center}
+.table th{background:#f8f8f8}
+.size-line{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.size-line>div{width:100%;text-align:left}
+.bad-line{display:grid;gap:8px;margin:8px 0}
+.bad-item{display:flex;align-items:center;gap:3px;font-size:12px}
+.bad-item input{flex:1;padding:4px;border:1px solid #ddd;border-radius:4px;color:red}
+.param-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}
+.param-item{display:flex;flex-direction:column;gap:3px}
+.param-item label{font-size:11px}
+.photo-box{margin:12px 0}
+.photo-btn{background:#007bff;color:#fff;padding:7px;border-radius:7px;text-align:center;font-size:12px;display:block}
+.photo-input{display:none}
+.preview{max-width:100%;border-radius:7px;margin-top:8px;display:none}
+.save-btn{background:#28a745;color:#fff;padding:10px;border-radius:8px;text-align:center;font-weight:bold;margin:16px 0;font-size:13px;cursor:pointer}
+.red-text{color:#ff4d4f;font-weight:bold}
+.up-arrow{color:#ff4d4f}
+.down-arrow{color:#ff4d4f}
+.modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:999;display:none}
+.modal-box{background:#fff;padding:16px;border-radius:8px;width:90%;max-width:400px;max-height:90vh;overflow-y:auto;text-align:center}
+.modal-btn{margin:8px 4px;padding:6px 12px;border:none;border-radius:4px;cursor:pointer}
+.btn-confirm{background:#28a745;color:#fff}
+.btn-cancel{background:#6c757d;color:#fff}
+.add-btn{background:#007bff;color:#fff;border:none;border-radius:3px;padding:2px 6px;font-size:12px;cursor:pointer;margin-left:2px}
+.del-btn{background:#f5222d;color:#fff;border:none;border-radius:3px;padding:2px 6px;font-size:12px;cursor:pointer;margin-left:2px}
+.add-param{background:#007bff;color:#fff;border:none;border-radius:3px;padding:3px 8px;font-size:12px;cursor:pointer}
+.del-param{background:#f5222d;color:#fff;border:none;border-radius:3px;padding:3px 8px;font-size:12px;cursor:pointer;margin-left:4px}
+.range-row{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}
+.name-row{display:flex;align-items:center;gap:6px;margin:4px 0}
+.name-row input{flex:1;padding:4px}
+.stand-row{display:flex;align-items:center;gap:6px;font-size:12px;flex-wrap:wrap}
+/* 各报表专属样式 */
+.lm .weight-table th,.lm .weight-table td{width:16.66%}
+.lm .bad-line{grid-template-columns:1fr}
+.sss .weight-table th,.sss .weight-table td{width:14.28%}
+.sss .bad-line{grid-template-columns:1fr 1fr}
+.sms .weight-table th,.sms .weight-table td{width:20%}
+.sms .bad-line{grid-template-columns:1fr 1fr}
+/* 历史查询相关样式 */
+.history-btn{background:#6f42c1;color:#fff;padding:8px;border-radius:6px;text-align:center;font-size:13px;margin-bottom:8px;cursor:pointer}
+.history-modal .modal-box{max-width:600px}
+.history-filter{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.history-filter input{padding:5px;border:1px solid #ddd;border-radius:4px;font-size:12px}
+.history-list{max-height:400px;overflow-y:auto;border:1px solid #eee;border-radius:4px;margin-bottom:12px}
+.history-item{padding:8px;border-bottom:1px solid #eee;text-align:left;cursor:pointer}
+.history-item:hover{background:#f8f8f8}
+.history-item .bill-no{font-weight:bold;color:#007bff}
+.history-item .info{font-size:11px;color:#666;margin-top:2px;line-height:1.4}
+.history-actions{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+.history-actions button{flex:1;min-width:60px;padding:4px;font-size:11px}
+.bill-no-display{text-align:center;font-size:12px;color:#666;margin-bottom:8px}
+.abnormal-tag{background:#ff4d4f;color:#fff;padding:1px 4px;border-radius:3px;font-size:10px;margin-left:8px}
+
+/* ==================== 核心修复：统一所有输入框样式，彻底解决文字下沉 ==================== */
+/* 所有输入框通用样式（强制统一，覆盖所有特殊情况） */
+input{
+  vertical-align: middle !important;
+  line-height: 1.4 !important;       /* 改为固定比例行高（关键修复） */
+  padding: 4px 4px !important;       /* 上下内边距一致，让文字垂直居中 */
+  height: auto !important;
+  min-height: 22px !important;
+  font-size: 12px !important;
+  text-align: center !important;
+  border: 1px solid #ddd !important;
+  border-radius: 4px !important;
+  background: #fff !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+}
+/* 只读输入框样式 */
+input[readonly]{
+  background: #f8f8f8 !important;
+  border-color: #ccc !important;
+  cursor: pointer !important;
+}
+
+/* 红色文字输入框 */
+input.red-text{
+  color: #ff4d4f !important;
+  font-weight: bold !important;
+}
+
+/* 克重输入框特殊调整 */
+.weight-table .g{
+  width: calc(100% - 16px) !important;
+  padding: 2px 3px !important;
+  min-height: 20px !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;      /* 新增：确保克重输入框内文字垂直居中 */
+}
+/* 厚度输入框特殊调整 */
+.thick-input{
+  margin-top: 0 !important;          /* 去除多余的顶部边距 */
+  border-color: #999 !important;
+  background: #fcfcfc !important;
+  width: 100% !important;
+  padding: 2px 3px !important;
+  min-height: 20px !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;       /* 新增：让厚度数值垂直居中 */
+}
+/* 区间行和范围行输入框 */
+.avg-row input, .range-row input, .stand-row input{
+  width: 45px !important;
+  padding: 2px 3px !important;
+  min-height: 20px !important;
+  font-size: 11px !important;
+}
+
+/* 头部输入框 */
+.head input{
+  padding: 4px 5px !important;
+  min-height: 24px !important;
+  font-size: 12px !important;
+}
+
+/* 表格内输入框 */
+.table input{
+  width: 100% !important;
+  padding: 2px 3px !important;
+  min-height: 20px !important;
+  font-size: 11px !important;
+}
+
+/* 参数网格输入框 */
+.param-grid input{
+  padding: 4px 5px !important;
+  min-height: 24px !important;
+  font-size: 12px !important;
+}
+
+/* 尺寸输入框 */
+.size-line input{
+  width: 100% !important;
+  margin-top: 3px !important;
+  padding: 5px 6px !important;
+  min-height: 28px !important;
+  font-size: 12px !important;
+  text-align: left !important;
+}
+
+/* 不良项输入框 */
+.bad-item input{
+  padding: 4px 5px !important;
+  min-height: 24px !important;
+  font-size: 12px !important;
+  text-align: left !important;
+}
+
+/* 历史筛选输入框 */
+.history-filter input{
+  padding: 4px 5px !important;
+  min-height: 24px !important;
+  font-size: 12px !important;
+  text-align: left !important;
+}
+
+/* ==================== 手机端响应式优化 ==================== */
+@media screen and (max-width: 480px) {
+  /* 头部改为2列布局 */
+  .head{grid-template-columns:repeat(2,1fr);gap:5px}
+  /* 规格字段占满整行 */
+  .head .item:last-child{grid-column:span 2 !important}
+  /* 调整标签和输入框大小 */
+  .head label{font-size:10px}
+  .head input{padding:3px 4px !important;min-height:22px !important;font-size:11px !important}
+  /* 历史筛选改为2列 */
+  .history-filter{grid-template-columns:repeat(2,1fr);gap:6px}
+  .history-filter input{padding:3px 4px !important;min-height:22px !important;font-size:11px !important}
+  /* 调整表格字体大小 */
+  .weight-table,.table{font-size:10px}
+  .weight-table .g,.thick-input,.table input{font-size:10px !important;padding:1px 2px !important;min-height:18px !important}
+  /* 调整区间行和范围行 */
+  .avg-row,.range-row{font-size:11px}
+  .avg-row input,.range-row input,.stand-row input{width:40px !important;padding:1px 2px !important;min-height:18px !important;font-size:10px !important}
+  /* 调整参数网格 */
+  .param-grid{gap:6px}
+  .param-item label{font-size:11px}
+  .param-grid input{padding:3px 4px !important;min-height:22px !important;font-size:11px !important}
+  /* 调整不良项布局 */
+  .bad-line{grid-template-columns:1fr !important}
+  /* 调整历史操作按钮 */
+  .history-actions button{min-width:55px;padding:3px;font-size:10px}
+  /* 调整模态框按钮 */
+  .modal-btn{padding:5px 10px;font-size:12px}
+  /* 调整尺寸输入框 */
+  .size-line input{padding:4px 5px !important;min-height:26px !important;font-size:11px !important}
+  /* 调整不良项输入框 */
+  .bad-item input{padding:3px 4px !important;min-height:22px !important;font-size:11px !important}
+}
+
+/* ==================== 日期选择器样式 ==================== */
+#date-picker-modal .modal-box { max-width: 340px; }
+.dp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: bold; }
+.dp-header button { background: #007bff; color: #fff; border: none; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+#dp-year-month { font-size: 14px; }
+.dp-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 4px; font-weight: bold; font-size: 11px; color: #555; }
+.dp-weekdays div { text-align: center; }
+.dp-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.dp-day { text-align: center; padding: 8px 0; border-radius: 50%; cursor: pointer; font-size: 12px; transition: background 0.2s; }
+.dp-day:hover { background: #e6f2ff; }
+.dp-day.selected { background: #007bff; color: #fff; }
+.dp-day.empty { cursor: default; }
+</style>
+</head>
+<body>
+<!-- 顶部切换标签 -->
+<div class="tab-bar">
+  <div class="tab active" onclick="switchTab(0)">淋膜报表</div>
+  <div class="tab" onclick="switchTab(1)">SSS报表</div>
+  <div class="tab" onclick="switchTab(2)">SMS报表</div>
+</div>
+<!-- 历史查询按钮 -->
+<div class="history-btn" onclick="openHistoryModal()">📜 历史记录查询</div>
+
+<!-- 1. 淋膜无纺布检测报表 -->
+<div id="lm" class="report show lm">
+  <div class="title">淋膜无纺布检测报表</div>
+  <div class="bill-no-display" id="lm-billNo">单据号：未归档</div>
+  <div class="head">
+    <div class="item"><label>日期</label><input id="lm-date" readonly onclick="openDatePicker(this)"></div>
+    <div class="item"><label>线别</label><input id="lm-line"></div>
+    <div class="item"><label>班组</label><input id="lm-team"></div>
+    <div class="item"><label>班长</label><input id="lm-leader"></div>
+    <div class="item"><label>检验人</label><input id="lm-checker"></div>
+    <div class="item"><label>规格/客户</label><input id="lm-spec"></div>
+  </div>
+  <div class="range-row">
+    <span>克重要求范围：</span><input type="number" id="lm-reqMin" placeholder="最小值">
+    <span>~</span><input type="number" id="lm-reqMax" placeholder="最大值">
+    <span>目标克重：</span><input type="number" id="lm-targetG" placeholder="目标值">g/㎡
+  </div>
+  <div class="section-wrap">
+    <div class="section">一、克重与厚度</div>
+    <button class="clear-btn-sm" onclick="LM.clearWeight()">清空</button>
+  </div>
+  <div class="weight-box">
+    <table class="weight-table">
+      <tr><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr>
+      <tr>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="1"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="2"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="3"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="4"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="5"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="6"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+      </tr>
+      <tr><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th></tr>
+      <tr>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="7"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="8"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="9"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="10"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="11"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="12"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+      </tr>
+      <tr><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th></tr>
+      <tr>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="13"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="14"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="15"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="16"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="17"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+        <td><div class="g-wrap"><input class="lm-g g" data-no="18"><span class="arrow-mark"></span></div><input class="lm-thick thick-input"></td>
+      </tr>
+    </table>
+  </div>
+  <div id="lm-rangeWrap"></div>
+  <div class="weight-bottom">
+    <div><label>整体平均克重(g/㎡)</label><input id="lm-avgWeight" readonly><span id="lm-totalMark" class="arrow-mark"></span></div>
+    <div><label>平均厚度(mm)</label><input id="lm-avgThick" readonly></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">二、物理性能</div>
+    <button class="clear-btn-sm" onclick="LM.clearPhysical()">清空</button>
+  </div>
+  <table class="table">
+    <tr><th>项目</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>平均</th></tr>
+    <tr>
+      <td>纵向拉力(N)</td>
+      <td><input class="lm-tensile"></td><td><input class="lm-tensile"></td><td><input class="lm-tensile"></td><td><input class="lm-tensile"></td><td><input class="lm-tensile"></td><td><input class="lm-tensile-avg"></td>
+    </tr>
+    <tr>
+      <td>纵向伸长(%)</td>
+      <td><input class="lm-elongation"></td><td><input class="lm-elongation"></td><td><input class="lm-elongation"></td><td><input class="lm-elongation"></td><td><input class="lm-elongation"></td><td><input class="lm-elongation-avg"></td>
+    </tr>
+    <tr>
+      <td>横向拉力(N)</td>
+      <td><input class="lm-tensile"></td><td><input class="lm-tensile"></td><td><input class="lm-tensile"></td><td><input class="lm-tensile"></td><td><input class="lm-tensile"></td><td><input class="lm-tensile-avg"></td>
+    </tr>
+    <tr>
+      <td>横向伸长(%)</td>
+      <td><input class="lm-elongation"></td><td><input class="lm-elongation"></td><td><input class="lm-elongation"></td><td><input class="lm-elongation"></td><td><input class="lm-elongation"></td><td><input class="lm-elongation-avg"></td>
+    </tr>
+    <tr>
+      <td>布膜结合力</td>
+      <td><input class="lm-bond"></td><td><input class="lm-bond"></td><td><input class="lm-bond"></td><td><input class="lm-bond"></td><td><input class="lm-bond"></td><td><input class="lm-bond-avg"></td>
+    </tr>
+  </table>
+  <div class="section-wrap">
+    <div class="section">三、外观及尺寸</div>
+    <button class="clear-btn-sm" onclick="LM.clearSize()">清空</button>
+  </div>
+  <div class="size-line">
+    <div>幅宽(mm)<input class="lm-size"></div>
+    <div>卷长(m)<input class="lm-size"></div>
+    <div>收卷直径(cm)<input class="lm-size"></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">外观不良</div>
+    <button class="clear-btn-sm" onclick="LM.clearDefect()">清空</button>
+  </div>
+  <div class="bad-line">
+    <div class="bad-item">脱层：<input style="width:auto"></div>
+    <div class="bad-item">褶皱：<input style="width:auto"></div>
+    <div class="bad-item">漏膜：<input style="width:auto"></div>
+    <div class="bad-item">膜不均：<input style="width:auto"></div>
+    <div class="bad-item">污渍：<input style="width:auto"></div>
+    <div class="bad-item">色差：<input style="width:auto"></div>
+    <div class="bad-item">端面：<input style="width:auto"></div>
+    <div class="bad-item">其他：<input></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">四、工艺参数</div>
+    <button class="clear-btn-sm" onclick="LM.clearParam()">清空</button>
+  </div>
+  <div class="param-grid">
+    <div class="param-item"><label>基布克重(g/m²)</label><input></div>
+    <div class="param-item"><label>膜克重(g/m²)</label><input></div>
+    <div class="param-item"><label>计量泵(hz)</label><input></div>
+    <div class="param-item"><label>复合速度(m/min)</label><input></div>
+    <div class="param-item"><label>主料(hz)</label><input></div>
+    <div class="param-item"><label>填充(hz)</label><input></div>
+    <div class="param-item"><label>PE料(hz)</label><input></div>
+    <div class="param-item"><label>色母料(hz)</label><input></div>
+    <div class="param-item" style="grid-column:span 2"><label>其他</label><input></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">样品照片</div>
+    <button class="clear-btn-sm" onclick="LM.clearPhoto()">清空</button>
+  </div>
+  <div class="photo-box">
+    <label class="photo-btn" for="lm-photo">上传/拍照样品照片</label>
+    <input type="file" id="lm-photo" class="photo-input" accept="image/*" capture="environment">
+    <img id="lm-preview" class="preview">
+  </div>
+  <div class="save-btn" onclick="LM.saveAsImage()">一键保存检测结果为图片</div>
+  <div id="lm-modal" class="modal">
+    <div class="modal-box">
+      <div>图片已保存成功！是否清空表格数据？</div>
+      <div style="margin-top:12px;">
+        <button class="modal-btn btn-confirm" onclick="LM.confirmClear()">清空</button>
+        <button class="modal-btn btn-cancel" onclick="LM.cancelClear()">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- 2. SSS无纺布检测报表 -->
+<div id="sss" class="report sss">
+  <div class="title">SSS无纺布检测报表</div>
+  <div class="bill-no-display" id="sss-billNo">单据号：未归档</div>
+  <div class="head">
+    <div class="item"><label>日期</label><input id="sss-date" readonly onclick="openDatePicker(this)"></div>
+    <div class="item"><label>线别</label><input id="sss-line"></div>
+    <div class="item"><label>班组</label><input id="sss-team"></div>
+    <div class="item"><label>班长</label><input id="sss-leader"></div>
+    <div class="item"><label>检验人</label><input id="sss-checker"></div>
+    <div class="item"><label>规格/客户</label><input id="sss-spec"></div>
+  </div>
+  <div class="range-row">
+    <span>克重范围：</span><input type="number" id="sss-minRange" placeholder="下限">
+    <span>~</span><input type="number" id="sss-maxRange" placeholder="上限">
+    <span>目标克重：</span><input type="number" id="sss-targetG" placeholder="目标值">g/㎡
+  </div>
+  <div class="section-wrap">
+    <div class="section">一、克重检测</div>
+    <button class="clear-btn-sm" onclick="SSS.clearWeight()">清空</button>
+  </div>
+  <div class="weight-box">
+    <table class="weight-table">
+      <tr><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr>
+      <tr>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="1"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="2"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="3"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="4"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="5"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="6"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="7"><span class="arrow-mark"></span></div></td>
+      </tr>
+      <tr><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th></tr>
+      <tr>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="8"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="9"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="10"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="11"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="12"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="13"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="14"><span class="arrow-mark"></span></div></td>
+      </tr>
+      <tr><th>15</th><th>16</th><th>17</th><th>18</th><th>19</th><th>20</th><th>21</th></tr>
+      <tr>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="15"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="16"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="17"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="18"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="19"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="20"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sss-g g" data-no="21"><span class="arrow-mark"></span></div></td>
+      </tr>
+    </table>
+  </div>
+  <div class="weight-bottom">
+    <div><label>整体平均克重(g/㎡)</label><input id="sss-avgWeight" readonly><span id="sss-avgArrow" class="arrow-mark"></span></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">二、物理性能</div>
+    <div class="stand-row">
+      <span>纵向拉力标准(N)：</span><input id="sss-stdLong">
+      <span>横向拉力标准(N)：</span><input id="sss-stdTrans">
+    </div>
+    <button class="clear-btn-sm" onclick="SSS.clearPhysical()">清空</button>
+  </div>
+  <table class="table">
+    <tr><th>项目</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>平均</th></tr>
+    <tr>
+      <td>纵向断裂强力(N)</td>
+      <td><input class="sss-long"></td><td><input class="sss-long"></td><td><input class="sss-long"></td><td><input class="sss-long"></td><td><input class="sss-long"></td><td><input class="sss-longAvg" readonly></td>
+    </tr>
+    <tr>
+      <td>纵向伸长率(%)</td>
+      <td><input class="sss-longEl"></td><td><input class="sss-longEl"></td><td><input class="sss-longEl"></td><td><input class="sss-longEl"></td><td><input class="sss-longEl"></td><td><input class="sss-longElAvg" readonly></td>
+    </tr>
+    <tr>
+      <td>横向断裂强力(N)</td>
+      <td><input class="sss-trans"></td><td><input class="sss-trans"></td><td><input class="sss-trans"></td><td><input class="sss-trans"></td><td><input class="sss-trans"></td><td><input class="sss-transAvg" readonly></td>
+    </tr>
+    <tr>
+      <td>横向伸长率(%)</td>
+      <td><input class="sss-transEl"></td><td><input class="sss-transEl"></td><td><input class="sss-transEl"></td><td><input class="sss-transEl"></td><td><input class="sss-transEl"></td><td><input class="sss-transElAvg" readonly></td>
+    </tr>
+    <tr>
+      <td>纤维细度(dtex)</td>
+      <td><input class="sss-bond"></td><td><input class="sss-bond"></td><td><input class="sss-bond"></td><td><input class="sss-bond"></td><td><input class="sss-bond"></td><td><input class="sss-bondAvg" readonly></td>
+    </tr>
+  </table>
+  <div class="section-wrap">
+    <div class="section">三、外观及尺寸</div>
+    <button class="clear-btn-sm" onclick="SSS.clearSize()">清空</button>
+  </div>
+  <div class="size-line">
+    <div>成品幅宽(mm)<input class="sss-size"></div>
+    <div>卷长(m)<input class="sss-size"></div>
+    <div>收卷外径(cm)<input class="sss-size"></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">外观不良</div>
+    <button class="clear-btn-sm" onclick="SSS.clearDefect()">清空</button>
+  </div>
+  <div class="bad-line">
+    <div class="bad-item">破洞：<input style="width:auto"></div>
+    <div class="bad-item">断丝：<input style="width:auto"></div>
+    <div class="bad-item">滴料：<input style="width:auto"></div>
+    <div class="bad-item">稀网：<input style="width:auto"></div>
+    <div class="bad-item">油污：<input style="width:auto"></div>
+    <div class="bad-item">折皱：<input style="width:auto"></div>
+    <div class="bad-item">断边：<input style="width:auto"></div>
+    <div class="bad-item">其他：<input></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">四、工艺参数</div>
+    <button class="clear-btn-sm" onclick="SSS.clearParam()">清空</button>
+  </div>
+  <div id="sss-paramWrap">
+    <div class="s-block">
+      <div class="name-row">
+        <input class="sss-sName" placeholder="自定义项目名称(如S₁)">
+        <button class="add-param" onclick="SSS.addSItem()">+新增S参数</button>
+        <button class="del-param" onclick="SSS.delSItem(this)">-删除本组</button>
+      </div>
+      <div class="param-grid">
+        <div class="param-item"><label>计量泵</label><input></div>
+        <div class="param-item"><label>抽吸</label><input></div>
+        <div class="param-item"><label>单体</label><input></div>
+        <div class="param-item"><label>侧吹</label><input></div>
+        <div class="param-item"><label>风温</label><input></div>
+        <div class="param-item"><label>主料</label><input></div>
+        <div class="param-item"><label>色母</label><input></div>
+        <div class="param-item"><label>填充</label><input></div>
+        <div class="param-item"><label>其他</label><input></div>
+      </div>
+    </div>
+  </div>
+  <div class="param-grid" style="margin-top:8px;">
+    <div class="param-item"><label>上轧辊温度(℃)</label><input></div>
+    <div class="param-item"><label>下轧辊温度(℃)</label><input></div>
+    <div class="param-item"><label>成网速度(m/min)</label><input></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">样品照片</div>
+    <button class="clear-btn-sm" onclick="SSS.clearPhoto()">清空</button>
+  </div>
+  <div class="photo-box">
+    <label class="photo-btn" for="sss-photo">上传/拍照样品照片</label>
+    <input type="file" id="sss-photo" class="photo-input" accept="image/*" capture="environment">
+    <img id="sss-preview" class="preview">
+  </div>
+  <div class="save-btn" onclick="SSS.saveAsImage()">一键保存检测结果为图片</div>
+  <div id="sss-modal" class="modal">
+    <div class="modal-box">
+      <div>图片已保存成功！是否清空表格数据？</div>
+      <div style="margin-top:12px;">
+        <button class="modal-btn btn-confirm" onclick="SSS.confirmClear()">清空</button>
+        <button class="modal-btn btn-cancel" onclick="SSS.cancelClear()">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- 3. SMS无纺布检测报表 -->
+<div id="sms" class="report sms">
+  <div class="title">SMS无纺布检测报表</div>
+  <div class="bill-no-display" id="sms-billNo">单据号：未归档</div>
+  <div class="head">
+    <div class="item"><label>日期</label><input id="sms-date" readonly onclick="openDatePicker(this)"></div>
+    <div class="item"><label>线别</label><input id="sms-line"></div>
+    <div class="item"><label>班组</label><input id="sms-team"></div>
+    <div class="item"><label>班长</label><input id="sms-leader"></div>
+    <div class="item"><label>检验人</label><input id="sms-checker"></div>
+    <div class="item"><label>规格/客户</label><input id="sms-spec"></div>
+  </div>
+  <div class="range-row">
+    <span>克重范围：</span><input type="number" id="sms-minRange" placeholder="下限">
+    <span>~</span><input type="number" id="sms-maxRange" placeholder="上限">
+    <span>目标克重：</span><input type="number" id="sms-targetG" placeholder="目标值">g/㎡
+  </div>
+  <div class="section-wrap">
+    <div class="section">一、克重检测</div>
+    <button class="clear-btn-sm" onclick="SMS.clearWeight()">清空</button>
+  </div>
+  <div class="weight-box">
+    <table class="weight-table">
+      <tr><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr>
+      <tr>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="1"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="2"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="3"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="4"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="5"><span class="arrow-mark"></span></div></td>
+      </tr>
+      <tr><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th></tr>
+      <tr>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="6"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="7"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="8"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="9"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="10"><span class="arrow-mark"></span></div></td>
+      </tr>
+      <tr><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th></tr>
+      <tr>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="11"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="12"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="13"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="14"><span class="arrow-mark"></span></div></td>
+        <td><div class="g-wrap"><input class="sms-g g" data-no="15"><span class="arrow-mark"></span></div></td>
+      </tr>
+    </table>
+  </div>
+  <div class="weight-bottom">
+    <div><label>整体平均克重(g/㎡)</label><input id="sms-avgWeight" readonly><span id="sms-avgArrow" class="arrow-mark"></span></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">二、物理性能</div>
+    <button class="clear-btn-sm" onclick="SMS.clearPhysical()">清空</button>
+  </div>
+  <div class="section-wrap">
+    <div class="section">1、断裂强力&伸长率</div>
+    <div class="stand-row">
+      <span>纵向拉力标准：</span><input id="sms-stdLong">
+      <span>横向拉力标准：</span><input id="sms-stdTrans">
+    </div>
+  </div>
+  <table class="table">
+    <tr><th>项目</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>平均</th></tr>
+    <tr>
+      <td>纵向断裂强力(N)</td>
+      <td><input class="sms-long"></td><td><input class="sms-long"></td><td><input class="sms-long"></td><td><input class="sms-long"></td><td><input class="sms-long"></td><td><input class="sms-longAvg"></td>
+    </tr>
+    <tr>
+      <td>纵向伸长率(%)</td>
+      <td><input class="sms-longEl"></td><td><input class="sms-longEl"></td><td><input class="sms-longEl"></td><td><input class="sms-longEl"></td><td><input class="sms-longEl"></td><td><input class="sms-longElAvg"></td>
+    </tr>
+    <tr>
+      <td>横向断裂强力(N)</td>
+      <td><input class="sms-trans"></td><td><input class="sms-trans"></td><td><input class="sms-trans"></td><td><input class="sms-trans"></td><td><input class="sms-trans"></td><td><input class="sms-transAvg"></td>
+    </tr>
+    <tr>
+      <td>横向伸长率(%)</td>
+      <td><input class="sms-transEl"></td><td><input class="sms-transEl"></td><td><input class="sms-transEl"></td><td><input class="sms-transEl"></td><td><input class="sms-transEl"></td><td><input class="sms-transElAvg"></td>
+    </tr>
+  </table>
+  <div class="section-wrap"><div class="section">2、纤维细度(dtex)</div></div>
+  <table class="table">
+    <tr><th>项目</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>平均</th></tr>
+    <tr>
+      <td>纤维细度(dtex)</td>
+      <td><input class="sms-bond"></td><td><input class="sms-bond"></td><td><input class="sms-bond"></td><td><input class="sms-bond"></td><td><input class="sms-bond"></td><td><input class="sms-bondAvg"></td>
+    </tr>
+  </table>
+  <div class="section-wrap">
+    <div class="section">3、静水压(mmH₂O)</div>
+    <div class="stand-row"><span>标准：</span><input id="sms-stdWater">mmH₂O</div>
+  </div>
+  <table class="table">
+    <tr><th>项目</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>平均</th></tr>
+    <tr>
+      <td>静水压</td>
+      <td><input class="sms-water"></td><td><input class="sms-water"></td><td><input class="sms-water"></td><td><input class="sms-water"></td><td><input class="sms-water"></td><td><input class="sms-waterAvg"></td>
+    </tr>
+  </table>
+  <div class="section-wrap">
+    <div class="section">4、胀破强度(kPa)</div>
+    <div class="stand-row"><span>标准：</span><input id="sms-stdBurst">kPa</div>
+  </div>
+  <table class="table">
+    <tr><th>项目</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>平均</th></tr>
+    <tr>
+      <td>胀破强度</td>
+      <td><input class="sms-burst"></td><td><input class="sms-burst"></td><td><input class="sms-burst"></td><td><input class="sms-burst"></td><td><input class="sms-burst"></td><td><input class="sms-burstAvg"></td>
+    </tr>
+  </table>
+  <div class="section-wrap">
+    <div class="section">5、透气性(mm/s)</div>
+    <div class="stand-row"><span>标准：</span><input id="sms-stdAir">mm/s</div>
+  </div>
+  <table class="table">
+    <tr><th>项目</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>平均</th></tr>
+    <tr>
+      <td>透气性</td>
+      <td><input class="sms-air"></td><td><input class="sms-air"></td><td><input class="sms-air"></td><td><input class="sms-air"></td><td><input class="sms-air"></td><td><input class="sms-airAvg"></td>
+    </tr>
+  </table>
+  <div class="section-wrap">
+    <div class="section">三、外观及尺寸</div>
+    <button class="clear-btn-sm" onclick="SMS.clearSize()">清空</button>
+  </div>
+  <div class="size-line">
+    <div>成品幅宽(mm)<input class="sms-size"></div>
+    <div>卷长(m)<input class="sms-size"></div>
+    <div>收卷外径(cm)<input class="sms-size"></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">外观不良</div>
+    <button class="clear-btn-sm" onclick="SMS.clearDefect()">清空</button>
+  </div>
+  <div class="bad-line">
+    <div class="bad-item">破洞：<input style="width:auto"></div>
+    <div class="bad-item">断丝：<input style="width:auto"></div>
+    <div class="bad-item">滴料：<input style="width:auto"></div>
+    <div class="bad-item">稀网：<input style="width:auto"></div>
+    <div class="bad-item">油污：<input style="width:auto"></div>
+    <div class="bad-item">折皱：<input style="width:auto"></div>
+    <div class="bad-item">断边：<input style="width:auto"></div>
+    <div class="bad-item">其他：<input></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">四、工艺参数</div>
+    <button class="clear-btn-sm" onclick="SMS.clearParam()">清空</button>
+  </div>
+  <div id="sms-paramWrap">
+    <div class="s-block">
+      <div class="name-row">
+        <input class="sms-sName" placeholder="自定义项目名称(如S₁)">
+        <button class="add-param" onclick="SMS.addSItem()">+新增S参数</button>
+        <button class="del-param" onclick="SMS.delSItem(this)">-删除本组</button>
+      </div>
+      <div class="param-grid">
+        <div class="param-item"><label>计量泵</label><input></div>
+        <div class="param-item"><label>抽吸</label><input></div>
+        <div class="param-item"><label>单体</label><input></div>
+        <div class="param-item"><label>侧吹</label><input></div>
+        <div class="param-item"><label>风温</label><input></div>
+        <div class="param-item"><label>主料</label><input></div>
+        <div class="param-item"><label>色母</label><input></div>
+        <div class="param-item"><label>填充</label><input></div>
+        <div class="param-item"><label>其他</label><input></div>
+      </div>
+    </div>
+    <div class="m-block">
+      <div class="name-row">
+        <input class="sms-mName" placeholder="自定义项目名称(如M₁)">
+        <button class="add-param" onclick="SMS.addMItem()">+新增M参数</button>
+        <button class="del-param" onclick="SMS.delMItem(this)">-删除本组</button>
+      </div>
+      <div class="param-grid">
+        <div class="param-item"><label>计量泵</label><input></div>
+        <div class="param-item"><label>抽吸</label><input></div>
+        <div class="param-item"><label>热风</label><input></div>
+        <div class="param-item"><label>主料</label><input></div>
+        <div class="param-item"><label>色母</label><input></div>
+        <div class="param-item"><label>其他</label><input></div>
+      </div>
+    </div>
+  </div>
+  <div class="param-grid" style="margin-top:8px;">
+    <div class="param-item"><label>上轧辊温度(℃)</label><input></div>
+    <div class="param-item"><label>下轧辊温度(℃)</label><input></div>
+    <div class="param-item"><label>成网速度(m/min)</label><input></div>
+  </div>
+  <div class="section-wrap">
+    <div class="section">样品照片</div>
+    <button class="clear-btn-sm" onclick="SMS.clearPhoto()">清空</button>
+  </div>
+  <div class="photo-box">
+    <label class="photo-btn" for="sms-photo">上传/拍照样品照片</label>
+    <input type="file" id="sms-photo" class="photo-input" accept="image/*" capture="environment">
+    <img id="sms-preview" class="preview">
+  </div>
+  <div class="save-btn" onclick="SMS.saveAsImage()">一键保存检测结果为图片</div>
+  <div id="sms-modal" class="modal">
+    <div class="modal-box">
+      <div>图片已保存成功！是否清空表格数据？</div>
+      <div style="margin-top:12px;">
+        <button class="modal-btn btn-confirm" onclick="SMS.confirmClear()">清空</button>
+        <button class="modal-btn btn-cancel" onclick="SMS.cancelClear()">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 历史查询弹窗 -->
+<div id="history-modal" class="modal history-modal">
+  <div class="modal-box">
+    <h3 style="margin-bottom:12px">📜 历史检测记录</h3>
+    <div class="history-filter">
+      <input id="filter-billNo" placeholder="单据号">
+      <input id="filter-date" placeholder="日期(如2026-06-04)">
+      <input id="filter-line" placeholder="线别">
+      <input id="filter-team" placeholder="班组">
+      <input id="filter-checker" placeholder="检验人">
+      <input id="filter-spec" placeholder="规格/客户">
+    </div>
+    <div id="history-list" class="history-list"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="modal-btn btn-cancel" onclick="closeHistoryModal()">关闭</button>
+      <button class="modal-btn" style="background:#17a2b8;color:#fff" onclick="batchExportHistory()">批量导出筛选结果</button>
+      <button class="modal-btn btn-confirm" onclick="refreshHistoryList()">刷新</button>
+    </div>
+  </div>
+</div>
+
+<!-- 日期选择弹窗 -->
+<div id="date-picker-modal" class="modal">
+  <div class="modal-box" style="max-width: 340px;">
+    <div class="dp-header">
+      <button onclick="changeMonth(-1)">◀</button>
+      <span id="dp-year-month"></span>
+      <button onclick="changeMonth(1)">▶</button>
+    </div>
+    <div class="dp-weekdays">
+      <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+    </div>
+    <div id="dp-days" class="dp-days"></div>
+    <div style="margin-top:10px">
+      <button class="modal-btn btn-cancel" onclick="closeDatePicker()">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 标签切换函数
+function switchTab(idx) {
+  const tabs = document.querySelectorAll('.tab');
+  const reports = document.querySelectorAll('.report');
+  tabs.forEach((t, i) => t.classList.toggle('active', i === idx));
+  reports.forEach((r, i) => r.classList.toggle('show', i === idx));
+  // 切换标签时立即保存当前报表数据
+  if(idx === 0) LM.saveData();
+  else if(idx === 1) SSS.saveData();
+  else if(idx === 2) SMS.saveData();
+}
+// 通用图片上传预览函数
+function initPhotoUpload(photoId, previewId) {
+  document.getElementById(photoId).onchange = function(e) {
+    const file = e.target.files[0];
+    if (file) {
+      const preview = document.getElementById(previewId);
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = 'block';
+    }
+  };
+}
+// 通用平均值计算函数
+function calcAvg(inputs, decimals = 1) {
+  let sum = 0, count = 0;
+  inputs.forEach(inp => {
+    const val = parseFloat(inp.value);
+    if (!isNaN(val)) { sum += val; count++; }
+  });
+  return count ? (sum / count).toFixed(decimals) : '';
+}
+
+// ==================== 日期选择器逻辑 ====================
+let dpTargetInput = null;
+let dpYear = new Date().getFullYear();
+let dpMonth = new Date().getMonth();
+
+function openDatePicker(input) {
+  dpTargetInput = input;
+  dpYear = new Date().getFullYear();
+  dpMonth = new Date().getMonth();
+  renderDatePicker();
+  document.getElementById('date-picker-modal').style.display = 'flex';
+}
+
+function closeDatePicker() {
+  document.getElementById('date-picker-modal').style.display = 'none';
+}
+
+function changeMonth(delta) {
+  dpMonth += delta;
+  if (dpMonth > 11) { dpMonth = 0; dpYear++; }
+  if (dpMonth < 0) { dpMonth = 11; dpYear--; }
+  renderDatePicker();
+}
+
+function renderDatePicker() {
+  const daysEl = document.getElementById('dp-days');
+  const ymEl = document.getElementById('dp-year-month');
+  ymEl.textContent = `${dpYear}-${String(dpMonth+1).padStart(2,'0')}`;
+
+  const firstDay = new Date(dpYear, dpMonth, 1).getDay();
+  const daysInMonth = new Date(dpYear, dpMonth+1, 0).getDate();
+
+  let html = '';
+  for (let i = 0; i < firstDay; i++) html += '<div class="dp-day empty"></div>';
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    html += `<div class="dp-day" onclick="selectDate(${dpYear},${dpMonth},${d})">${d}</div>`;
+  }
+
+  daysEl.innerHTML = html;
+}
+
+function selectDate(y, m, d) {
+  const val = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  dpTargetInput.value = val;
+  closeDatePicker();
+
+  // 自动触发保存
+  if (dpTargetInput.id.includes('lm')) LM.saveData();
+  if (dpTargetInput.id.includes('sss')) SSS.saveData();
+  if (dpTargetInput.id.includes('sms')) SMS.saveData();
+}
+
+// ==================== 通用历史追溯工具函数 ====================
+// 生成唯一单据号（类型+年月日+6位流水，每日从000001开始）
+function generateBillNo(type) {
+  const today = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  const key = `${type}_bill_seq_${today}`;
+  let seq = parseInt(localStorage.getItem(key) || '0') + 1;
+  localStorage.setItem(key, seq);
+  return `${type}${today}${String(seq).padStart(6,'0')}`;
+}
+
+// 保存历史记录
+function saveHistoryRecord(type, billNo, formData, imgBase64) {
+  const historyKey = `${type.toLowerCase()}_history_list`;
+  let historyList = JSON.parse(localStorage.getItem(historyKey) || '[]');
+  
+  const record = {
+    billNo: billNo,
+    saveTime: new Date().toLocaleString(),
+    date: formData.date,
+    line: formData.line,
+    team: formData.team,
+    checker: formData.checker,
+    spec: formData.spec,
+    formData: formData,
+    imgBase64: imgBase64
+  };
+  
+  historyList.unshift(record); // 最新记录在最前面
+  localStorage.setItem(historyKey, JSON.stringify(historyList));
+}
+
+// 获取所有历史记录
+function getAllHistory() {
+  const types = ['LM', 'SSS', 'SMS'];
+  let allRecords = [];
+  
+  types.forEach(type => {
+    const historyKey = `${type.toLowerCase()}_history_list`;
+    const records = JSON.parse(localStorage.getItem(historyKey) || '[]');
+    allRecords = allRecords.concat(records.map(r => ({...r, type: type})));
+  });
+  
+  // 按保存时间倒序
+  return allRecords.sort((a,b) => new Date(b.saveTime) - new Date(a.saveTime));
+}
+
+// 筛选历史记录
+function filterHistory(records, filters) {
+  return records.filter(record => {
+    if (filters.billNo && !record.billNo.toLowerCase().includes(filters.billNo.toLowerCase())) return false;
+    if (filters.date && !record.date?.includes(filters.date)) return false;
+    if (filters.line && !record.line?.includes(filters.line)) return false;
+    if (filters.team && !record.team?.includes(filters.team)) return false;
+    if (filters.checker && !record.checker?.includes(filters.checker)) return false;
+    if (filters.spec && !record.spec?.includes(filters.spec)) return false;
+    return true;
+  });
+}
+
+// 判断记录是否异常
+function isRecordAbnormal(record) {
+  const fd = record.formData;
+  if (!fd) return false;
+  
+  // 克重异常
+  const avgWeight = parseFloat(fd.avgWeight || record.avgWeight);
+  const minRange = parseFloat(fd.minRange || fd.reqMin);
+  const maxRange = parseFloat(fd.maxRange || fd.reqMax);
+  if (minRange && maxRange && avgWeight && (avgWeight < minRange || avgWeight > maxRange)) {
+    return true;
+  }
+  
+  // 拉力异常
+  const stdLong = parseFloat(fd.stdLong);
+  const stdTrans = parseFloat(fd.stdTrans);
+  const longAvg = parseFloat(fd.longAvg);
+  const transAvg = parseFloat(fd.transAvg);
+  if (stdLong && longAvg && longAvg < stdLong) return true;
+  if (stdTrans && transAvg && transAvg < stdTrans) return true;
+  
+  // 伸长率异常
+  const longElAvg = parseFloat(fd.longElAvg);
+  const transElAvg = parseFloat(fd.transElAvg);
+  if (longElAvg && longElAvg <= 30) return true;
+  if (transElAvg && transElAvg <= 30) return true;
+  
+  // SMS特有异常
+  if (record.type === 'SMS') {
+    const stdWater = parseFloat(fd.stdWater);
+    const waterAvg = parseFloat(fd.waterAvg);
+    if (stdWater && waterAvg && waterAvg <= stdWater) return true;
+    
+    const stdBurst = parseFloat(fd.stdBurst);
+    const burstAvg = parseFloat(fd.burstAvg);
+    if (stdBurst && burstAvg && burstAvg <= stdBurst) return true;
+    
+    const stdAir = parseFloat(fd.stdAir);
+    const airAvg = parseFloat(fd.airAvg);
+    if (stdAir && airAvg && airAvg <= stdAir) return true;
+  }
+  
+  return false;
+}
+
+// 渲染历史列表
+function renderHistoryList(records) {
+  const listEl = document.getElementById('history-list');
+  if (records.length === 0) {
+    listEl.innerHTML = '<div style="padding:20px;text-align:center;color:#666">暂无历史记录</div>';
+    return;
+  }
+  
+  listEl.innerHTML = records.map(record => {
+    const isAbnormal = isRecordAbnormal(record);
+    const abnormalTag = isAbnormal ? '<span class="abnormal-tag">异常</span>' : '';
+    return `
+    <div class="history-item" onclick="viewHistoryDetail('${record.type}', '${record.billNo}')">
+      <div class="bill-no">${record.billNo}${abnormalTag}</div>
+      <div class="info">
+        日期：${record.date || '未填写'} | 线别：${record.line || '未填写'} | 班组：${record.team || '未填写'}<br>
+        检验人：${record.checker || '未填写'} | 规格：${record.spec || '未填写'} | 保存时间：${record.saveTime}
+      </div>
+      <div class="history-actions">
+        <button class="modal-btn btn-confirm" onclick="event.stopPropagation(); fillHistoryForm('${record.type}', '${record.billNo}')">回填表单</button>
+        <button class="modal-btn" style="background:#ffc107;color:#000" onclick="event.stopPropagation(); exportHistoryImg('${record.type}', '${record.billNo}')">导出图片</button>
+        <button class="modal-btn btn-cancel" onclick="event.stopPropagation(); deleteHistoryRecord('${record.type}', '${record.billNo}')">删除</button>
+      </div>
+    </div>
+  `}).join('');
+}
+
+// 刷新历史列表
+function refreshHistoryList() {
+  const filters = {
+    billNo: document.getElementById('filter-billNo').value.trim(),
+    date: document.getElementById('filter-date').value.trim(),
+    line: document.getElementById('filter-line').value.trim(),
+    team: document.getElementById('filter-team').value.trim(),
+    checker: document.getElementById('filter-checker').value.trim(),
+    spec: document.getElementById('filter-spec').value.trim()
+  };
+  
+  let allRecords = getAllHistory();
+  let filteredRecords = filterHistory(allRecords, filters);
+  renderHistoryList(filteredRecords);
+}
+
+// 打开历史查询弹窗
+function openHistoryModal() {
+  document.getElementById('history-modal').style.display = 'flex';
+  refreshHistoryList();
+}
+
+// 关闭历史查询弹窗
+function closeHistoryModal() {
+  document.getElementById('history-modal').style.display = 'none';
+}
+
+// 查看历史详情（预览图片）
+function viewHistoryDetail(type, billNo) {
+  const historyKey = `${type.toLowerCase()}_history_list`;
+  const historyList = JSON.parse(localStorage.getItem(historyKey) || '[]');
+  const record = historyList.find(r => r.billNo === billNo);
+  
+  if (record && record.imgBase64) {
+    const imgWindow = window.open('');
+    imgWindow.document.write(`<img src="${record.imgBase64}" style="max-width:100%">`);
+  }
+}
+
+// 回填历史数据到表单
+function fillHistoryForm(type, billNo) {
+  const historyKey = `${type.toLowerCase()}_history_list`;
+  const historyList = JSON.parse(localStorage.getItem(historyKey) || '[]');
+  const record = historyList.find(r => r.billNo === billNo);
+  
+  if (!record) return;
+  
+  // 切换到对应标签
+  const tabIndex = type === 'LM' ? 0 : type === 'SSS' ? 1 : 2;
+  switchTab(tabIndex);
+  
+  // 回填数据
+  const formData = record.formData;
+  if (type === 'LM') LM.fillFormData(formData);
+  else if (type === 'SSS') SSS.fillFormData(formData);
+  else if (type === 'SMS') SMS.fillFormData(formData);
+  
+  // 更新单据号显示
+  document.getElementById(`${type.toLowerCase()}-billNo`).textContent = `单据号：${billNo}`;
+  closeHistoryModal();
+}
+
+// 导出历史图片
+function exportHistoryImg(type, billNo) {
+  const historyKey = `${type.toLowerCase()}_history_list`;
+  const historyList = JSON.parse(localStorage.getItem(historyKey) || '[]');
+  const record = historyList.find(r => r.billNo === billNo);
+  
+  if (record && record.imgBase64) {
+    const a = document.createElement('a');
+    a.download = `${type}无纺布检测表_${billNo}.png`;
+    a.href = record.imgBase64;
+    a.click();
+  }
+}
+
+// 删除历史记录
+function deleteHistoryRecord(type, billNo) {
+  if (!confirm('确定要删除这条历史记录吗？删除后无法恢复！')) return;
+  
+  const historyKey = `${type.toLowerCase()}_history_list`;
+  let historyList = JSON.parse(localStorage.getItem(historyKey) || '[]');
+  historyList = historyList.filter(r => r.billNo !== billNo);
+  localStorage.setItem(historyKey, JSON.stringify(historyList));
+  
+  refreshHistoryList();
+}
+
+// Base64转Blob（用于批量导出ZIP）
+function b64toBlob(b64Data, contentType='', sliceSize=512) {
+  const byteCharacters = atob(b64Data);
+  const byteArrays = [];
+  
+  for (let offset = 0; offset < byteCharacters.length; offset += sliceSize) {
+    const slice = byteCharacters.slice(offset, offset + sliceSize);
+    const byteNumbers = new Array(slice.length);
+    for (let i = 0; i < slice.length; i++) {
+      byteNumbers[i] = slice.charCodeAt(i);
+    }
+    const byteArray = new Uint8Array(byteNumbers);
+    byteArrays.push(byteArray);
+  }
+  
+  return new Blob(byteArrays, {type: contentType});
+}
+
+// 批量导出筛选后的历史记录为ZIP
+async function batchExportHistory() {
+  const filters = {
+    billNo: document.getElementById('filter-billNo').value.trim(),
+    date: document.getElementById('filter-date').value.trim(),
+    line: document.getElementById('filter-line').value.trim(),
+    team: document.getElementById('filter-team').value.trim(),
+    checker: document.getElementById('filter-checker').value.trim(),
+    spec: document.getElementById('filter-spec').value.trim()
+  };
+  
+  let allRecords = getAllHistory();
+  let filteredRecords = filterHistory(allRecords, filters);
+  
+  if (filteredRecords.length === 0) {
+    alert('没有可导出的记录！');
+    return;
+  }
+  
+  if (!confirm(`确定要导出${filteredRecords.length}条记录吗？`)) return;
+  
+  const zip = new JSZip();
+  
+  for (const record of filteredRecords) {
+    if (record.imgBase64) {
+      // 把base64转换成Blob
+      const base64Data = record.imgBase64.split(',')[1];
+      const blob = b64toBlob(base64Data, 'image/png');
+      // 文件名：单据号.png
+      zip.file(`${record.billNo}.png`, blob);
+    }
+  }
+  
+  // 生成ZIP并下载
+  const content = await zip.generateAsync({type:'blob'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(content);
+  a.download = `无纺布检测报表_${new Date().toISOString().slice(0,10)}.zip`;
+  a.click();
+}
+
+// ==================== 核心修复：优化html2canvas渲染参数 ====================
+function captureReport(elementId, fileNamePrefix, type) {
+  const targetDom = document.getElementById(elementId);
+  window.scrollTo(0, 0);
+  
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      html2canvas(targetDom, {
+        scale: 3, // 提高缩放比例，增强清晰度
+        useCORS: true,
+        backgroundColor: '#fff',
+        scrollX: 0,
+        scrollY: 0,
+        allowTaint: true, // 允许跨域图片
+        logging: false, // 关闭日志
+        letterRendering: true, // 优化文字渲染
+        ignoreElements: function(element) {
+          // 忽略不需要渲染的元素
+          return element.classList.contains('modal') || 
+                 element.classList.contains('save-btn') || 
+                 element.classList.contains('clear-btn-sm') || 
+                 element.classList.contains('add-btn') || 
+                 element.classList.contains('del-btn') || 
+                 element.classList.contains('add-param') || 
+                 element.classList.contains('del-param') || 
+                 element.classList.contains('photo-btn');
+        },
+        onclone: function(cloneDoc) {
+          const inputs = cloneDoc.querySelectorAll('input');
+        
+          inputs.forEach(input => {
+            // ✅【关键修改】让文字真正垂直居中
+            input.style.cssText += `
+              line-height: normal !important;
+              vertical-align: middle !important;
+              padding-top: 0 !important;
+              padding-bottom: 0 !important;
+              display: inline-block !important;
+              box-sizing: border-box !important;
+            `;
+        
+            // ✅ 保持只读 & 红色样式
+            if (input.readOnly) {
+              input.style.background = '#f8f8f8';
+            }
+            if (input.classList.contains('red-text')) {
+              input.style.color = '#ff4d4f';
+              input.style.fontWeight = 'bold';
+            }
+          });
+        }
+      }).then(canvas => {
+        resolve(canvas.toDataURL('image/png'));
+      });
+    }, 200); // 增加延迟，确保页面完全渲染
+  });
+}
+
+// ==================== 淋膜报表逻辑 ====================
+const LM = {
+  init() {
+    this.gInputs = document.querySelectorAll('.lm-g');
+    this.thickInputs = document.querySelectorAll('.lm-thick');
+    this.avgWeight = document.getElementById('lm-avgWeight');
+    this.avgThick = document.getElementById('lm-avgThick');
+    this.reqMin = document.getElementById('lm-reqMin');
+    this.reqMax = document.getElementById('lm-reqMax');
+    this.targetG = document.getElementById('lm-targetG');
+    this.totalMark = document.getElementById('lm-totalMark');
+    this.tensileInputs = document.querySelectorAll('.lm-tensile');
+    this.tensileAvgInputs = document.querySelectorAll('.lm-tensile-avg');
+    this.elongationInputs = document.querySelectorAll('.lm-elongation');
+    this.elongationAvgInputs = document.querySelectorAll('.lm-elongation-avg');
+    this.bondInputs = document.querySelectorAll('.lm-bond');
+    this.bondAvgInputs = document.querySelectorAll('.lm-bond-avg');
+    this.rangeWrap = document.getElementById('lm-rangeWrap');
+    this.modal = document.getElementById('lm-modal');
+    this.billNoEl = document.getElementById('lm-billNo');
+    initPhotoUpload('lm-photo', 'lm-preview');
+    this.bindEvents();
+    this.restoreData(); // 恢复草稿数据
+    this.addRangeLine();
+    this.calcAll();
+    // 启动自动保存（每2秒）
+    setInterval(() => this.saveData(), 2000);
+  },
+  bindEvents() {
+    this.gInputs.forEach(i => i.addEventListener('input', () => this.calcAll()));
+    this.thickInputs.forEach(i => i.addEventListener('input', () => this.calcAll()));
+    [this.reqMin, this.reqMax, this.targetG].forEach(el => el.addEventListener('input', () => this.calcAll()));
+    this.tensileInputs.forEach(i => i.addEventListener('input', () => this.calcTensile()));
+    this.elongationInputs.forEach(i => i.addEventListener('input', () => this.calcElongation()));
+    this.bondInputs.forEach(i => i.addEventListener('input', () => this.calcBond()));
+  },
+  addRangeLine() {
+    const div = document.createElement('div');
+    div.className = 'avg-row';
+    div.innerHTML = `<span>区间：</span><input class="lm-s" placeholder="起"><span>~</span><input class="lm-e" placeholder="止"><span>均：</span><input class="lm-avg" readonly><span class="judge-mark arrow-mark"></span><span>幅宽：</span><input class="lm-w">
+    <button class="add-btn" onclick="LM.addRangeLine()">+</button><button class="del-btn" onclick="LM.delRangeLine(this)">-</button>`;
+    this.rangeWrap.appendChild(div);
+    div.querySelector('.lm-s').addEventListener('input', () => this.calcAll());
+    div.querySelector('.lm-e').addEventListener('input', () => this.calcAll());
+    this.calcAll();
+  },
+  delRangeLine(btn) {
+    const rows = document.querySelectorAll('#lm-rangeWrap .avg-row');
+    if (rows.length > 1) btn.parentElement.remove();
+    this.calcAll();
+  },
+  calcAll() {
+    this.calcSingleGMark();
+    this.calcAvg();
+    this.calcAllRanges();
+    this.judgeAll();
+  },
+  calcSingleGMark() {
+    const target = parseFloat(this.targetG.value);
+    if (isNaN(target)) {
+      this.gInputs.forEach(inp => {
+        inp.classList.remove('red-text');
+        inp.nextElementSibling.textContent = '';
+      });
+      return;
+    }
+    const low = target * 0.94, high = target * 1.06;
+    this.gInputs.forEach(inp => {
+      const val = parseFloat(inp.value);
+      const span = inp.nextElementSibling;
+      inp.classList.remove('red-text');
+      span.textContent = '';
+      if (isNaN(val)) return;
+      const real = val / 10;
+      if (real > high) { span.textContent = '↑'; span.className = 'arrow-mark up-arrow'; inp.classList.add('red-text'); }
+      else if (real < low) { span.textContent = '↓'; span.className = 'arrow-mark down-arrow'; inp.classList.add('red-text'); }
+    });
+  },
+  calcAvg() {
+    this.avgWeight.value = calcAvg(this.gInputs, 1) ? (calcAvg(this.gInputs, 1) / 10).toFixed(1) : '';
+    this.avgThick.value = calcAvg(this.thickInputs, 2) ? (calcAvg(this.thickInputs, 2) / 100).toFixed(2) : '';
+  },
+  calcAllRanges() {
+    const rows = document.querySelectorAll('#lm-rangeWrap .avg-row');
+    const min = parseFloat(this.reqMin.value) || 0;
+    const max = parseFloat(this.reqMax.value) || 0;
+    rows.forEach(row => {
+      const s = parseInt(row.querySelector('.lm-s').value);
+      const e = parseInt(row.querySelector('.lm-e').value);
+      const avgInput = row.querySelector('.lm-avg');
+      const mark = row.querySelector('.judge-mark');
+      avgInput.value = ''; mark.textContent = ''; avgInput.classList.remove('red-text');
+      if (isNaN(s) || isNaN(e) || s < 1 || e > 18 || s > e) return;
+      
+      let sum = 0, count = 0;
+      this.gInputs.forEach((inp, idx) => {
+        const no = idx + 1;
+        if (no >= s && no <= e) {
+          const val = parseFloat(inp.value);
+          if (!isNaN(val)) { sum += val / 10; count++; }
+        }
+      });
+      const avg = count ? (sum / count).toFixed(1) : '';
+      avgInput.value = avg;
+      const avgNum = parseFloat(avg);
+      if (!isNaN(avgNum) && min > 0 && max > 0) {
+        if (avgNum > max) { avgInput.classList.add('red-text'); mark.textContent = '↑'; }
+        else if (avgNum < min) { avgInput.classList.add('red-text'); mark.textContent = '↓'; }
+      }
+    });
+  },
+  judgeAll() {
+    const min = parseFloat(this.reqMin.value) || 0;
+    const max = parseFloat(this.reqMax.value) || 0;
+    const total = parseFloat(this.avgWeight.value);
+    this.avgWeight.classList.remove('red-text');
+    this.totalMark.textContent = '';
+    if (!isNaN(total) && min > 0 && max > 0) {
+      if (total > max) { this.avgWeight.classList.add('red-text'); this.totalMark.textContent = '↑'; }
+      else if (total < min) { this.avgWeight.classList.add('red-text'); this.totalMark.textContent = '↓'; }
+    }
+  },
+  calcTensile() {
+    for (let i = 0; i < this.tensileAvgInputs.length; i++) {
+      const rowInputs = Array.from(this.tensileInputs).slice(i * 5, i * 5 + 5);
+      this.tensileAvgInputs[i].value = calcAvg(rowInputs);
+    }
+  },
+  calcElongation() {
+    for (let i = 0; i < this.elongationAvgInputs.length; i++) {
+      const rowInputs = Array.from(this.elongationInputs).slice(i * 5, i * 5 + 5);
+      rowInputs.forEach(inp => {
+        inp.classList.remove('red-text');
+        const val = parseFloat(inp.value);
+        if (!isNaN(val) && val <= 30) inp.classList.add('red-text');
+      });
+      const avg = calcAvg(rowInputs);
+      this.elongationAvgInputs[i].value = avg;
+      this.elongationAvgInputs[i].classList.toggle('red-text', parseFloat(avg) <= 30);
+    }
+  },
+  calcBond() {
+    for (let i = 0; i < this.bondAvgInputs.length; i++) {
+      const rowInputs = Array.from(this.bondInputs).slice(i * 5, i * 5 + 5);
+      this.bondAvgInputs[i].value = calcAvg(rowInputs);
+    }
+  },
+  // 获取完整表单数据
+  getFormData() {
+    return {
+      date: document.getElementById('lm-date').value,
+      line: document.getElementById('lm-line').value,
+      team: document.getElementById('lm-team').value,
+      leader: document.getElementById('lm-leader').value,
+      checker: document.getElementById('lm-checker').value,
+      spec: document.getElementById('lm-spec').value,
+      reqMin: this.reqMin.value,
+      reqMax: this.reqMax.value,
+      targetG: this.targetG.value,
+      avgWeight: this.avgWeight.value,
+      avgThick: this.avgThick.value,
+      gInputs: Array.from(this.gInputs).map(i => i.value),
+      thickInputs: Array.from(this.thickInputs).map(i => i.value),
+      tensileInputs: Array.from(this.tensileInputs).map(i => i.value),
+      tensileAvgInputs: Array.from(this.tensileAvgInputs).map(i => i.value),
+      elongationInputs: Array.from(this.elongationInputs).map(i => i.value),
+      elongationAvgInputs: Array.from(this.elongationAvgInputs).map(i => i.value),
+      bondInputs: Array.from(this.bondInputs).map(i => i.value),
+      bondAvgInputs: Array.from(this.bondAvgInputs).map(i => i.value),
+      sizeInputs: Array.from(document.querySelectorAll('.lm-size')).map(i => i.value),
+      defectInputs: Array.from(document.querySelectorAll('.lm .bad-item input')).map(i => i.value),
+      paramInputs: Array.from(document.querySelectorAll('.lm .param-grid input')).map(i => i.value),
+      rangeRows: Array.from(document.querySelectorAll('#lm-rangeWrap .avg-row')).map(row => ({
+        s: row.querySelector('.lm-s').value,
+        e: row.querySelector('.lm-e').value,
+        w: row.querySelector('.lm-w').value
+      }))
+    };
+  },
+  // 回填表单数据
+  fillFormData(data) {
+    document.getElementById('lm-date').value = data.date || '';
+    document.getElementById('lm-line').value = data.line || '';
+    document.getElementById('lm-team').value = data.team || '';
+    document.getElementById('lm-leader').value = data.leader || '';
+    document.getElementById('lm-checker').value = data.checker || '';
+    document.getElementById('lm-spec').value = data.spec || '';
+    this.reqMin.value = data.reqMin || '';
+    this.reqMax.value = data.reqMax || '';
+    this.targetG.value = data.targetG || '';
+    
+    if (data.gInputs) data.gInputs.forEach((val, i) => { if(this.gInputs[i]) this.gInputs[i].value = val; });
+    if (data.thickInputs) data.thickInputs.forEach((val, i) => { if(this.thickInputs[i]) this.thickInputs[i].value = val; });
+    if (data.tensileInputs) data.tensileInputs.forEach((val, i) => { if(this.tensileInputs[i]) this.tensileInputs[i].value = val; });
+    if (data.elongationInputs) data.elongationInputs.forEach((val, i) => { if(this.elongationInputs[i]) this.elongationInputs[i].value = val; });
+    if (data.bondInputs) data.bondInputs.forEach((val, i) => { if(this.bondInputs[i]) this.bondInputs[i].value = val; });
+    
+    const sizeInputs = document.querySelectorAll('.lm-size');
+    if (data.sizeInputs) data.sizeInputs.forEach((val, i) => { if(sizeInputs[i]) sizeInputs[i].value = val; });
+    
+    const defectInputs = document.querySelectorAll('.lm .bad-item input');
+    if (data.defectInputs) data.defectInputs.forEach((val, i) => { if(defectInputs[i]) defectInputs[i].value = val; });
+    
+    const paramInputs = document.querySelectorAll('.lm .param-grid input');
+    if (data.paramInputs) data.paramInputs.forEach((val, i) => { if(paramInputs[i]) paramInputs[i].value = val; });
+    
+    // 恢复区间行
+    if (data.rangeRows && data.rangeRows.length > 0) {
+      while (this.rangeWrap.firstChild) this.rangeWrap.removeChild(this.rangeWrap.firstChild);
+      data.rangeRows.forEach(row => {
+        this.addRangeLine();
+        const lastRow = this.rangeWrap.lastChild;
+        lastRow.querySelector('.lm-s').value = row.s || '';
+        lastRow.querySelector('.lm-e').value = row.e || '';
+        lastRow.querySelector('.lm-w').value = row.w || '';
+      });
+    }
+    
+    this.calcAll();
+    this.calcTensile();
+    this.calcElongation();
+    this.calcBond();
+  },
+  // 恢复草稿数据
+  restoreData() {
+    const data = JSON.parse(localStorage.getItem('lm_report_data') || '{}');
+    if (!data) return;
+    this.fillFormData(data);
+  },
+  // 保存草稿数据
+  saveData() {
+    const data = this.getFormData();
+    localStorage.setItem('lm_report_data', JSON.stringify(data));
+  },
+  clearWeight() {
+    this.gInputs.forEach(i => { i.value = ''; i.classList.remove('red-text'); i.nextElementSibling.textContent = ''; });
+    this.thickInputs.forEach(i => i.value = '');
+    this.avgWeight.value = ''; this.avgThick.value = ''; this.totalMark.textContent = '';
+    this.reqMin.value = ''; this.reqMax.value = ''; this.targetG.value = '';
+    while (this.rangeWrap.children.length > 1) this.rangeWrap.lastChild.remove();
+    document.querySelectorAll('#lm-rangeWrap input').forEach(x => x.value = '');
+    this.calcAll();
+  },
+  clearPhysical() {
+    this.tensileInputs.forEach(i => i.value = '');
+    this.tensileAvgInputs.forEach(i => i.value = '');
+    this.elongationInputs.forEach(i => { i.value = ''; i.classList.remove('red-text'); });
+    this.elongationAvgInputs.forEach(i => { i.value = ''; i.classList.remove('red-text'); });
+    this.bondInputs.forEach(i => i.value = '');
+    this.bondAvgInputs.forEach(i => i.value = '');
+  },
+  clearSize() { document.querySelectorAll('.lm-size').forEach(i => i.value = ''); },
+  clearDefect() { document.querySelectorAll('.lm .bad-item input').forEach(i => i.value = ''); },
+  clearParam() { document.querySelectorAll('.lm .param-grid input').forEach(i => i.value = ''); },
+  clearPhoto() { document.getElementById('lm-preview').style.display = 'none'; document.getElementById('lm-photo').value = ''; },
+  // 使用优化后的截图函数
+  async saveAsImage() {
+    const imgBase64 = await captureReport('lm', '淋膜无纺布检测表', 'LM');
+    const billNo = generateBillNo('LM');
+    const formData = this.getFormData();
+    
+    // 保存到历史记录
+    saveHistoryRecord('LM', billNo, formData, imgBase64);
+    
+    // 更新单据号显示
+    this.billNoEl.textContent = `单据号：${billNo}`;
+    
+    // 下载图片
+    const a = document.createElement('a');
+    a.download = `淋膜无纺布检测表_${billNo}.png`;
+    a.href = imgBase64;
+    a.click();
+    
+    this.modal.style.display = 'flex';
+  },
+  confirmClear() {
+    this.clearWeight(); this.clearPhysical(); this.clearSize(); this.clearDefect(); this.clearParam(); this.clearPhoto();
+    document.getElementById('lm-date').value = ''; document.getElementById('lm-line').value = '';
+    document.getElementById('lm-team').value = ''; document.getElementById('lm-leader').value = '';
+    document.getElementById('lm-checker').value = ''; document.getElementById('lm-spec').value = '';
+    // 清空本地存储
+    localStorage.removeItem('lm_report_data');
+    this.billNoEl.textContent = '单据号：未归档';
+    this.modal.style.display = 'none';
+  },
+  cancelClear() { this.modal.style.display = 'none'; }
+};
+// ==================== SSS报表逻辑 ====================
+const SSS = {
+  init() {
+    this.gInputs = document.querySelectorAll('.sss-g');
+    this.avgWeight = document.getElementById('sss-avgWeight');
+    this.avgArrow = document.getElementById('sss-avgArrow');
+    this.targetG = document.getElementById('sss-targetG');
+    this.minRange = document.getElementById('sss-minRange');
+    this.maxRange = document.getElementById('sss-maxRange');
+    this.stdLong = document.getElementById('sss-stdLong');
+    this.stdTrans = document.getElementById('sss-stdTrans');
+    this.longInputs = document.querySelectorAll('.sss-long');
+    this.longAvg = document.querySelector('.sss-longAvg');
+    this.transInputs = document.querySelectorAll('.sss-trans');
+    this.transAvg = document.querySelector('.sss-transAvg');
+    this.longElInputs = document.querySelectorAll('.sss-longEl');
+    this.longElAvg = document.querySelector('.sss-longElAvg');
+    this.transElInputs = document.querySelectorAll('.sss-transEl');
+    this.transElAvg = document.querySelector('.sss-transElAvg');
+    this.bondInputs = document.querySelectorAll('.sss-bond');
+    this.bondAvg = document.querySelector('.sss-bondAvg');
+    this.paramWrap = document.getElementById('sss-paramWrap');
+    this.modal = document.getElementById('sss-modal');
+    this.billNoEl = document.getElementById('sss-billNo');
+    initPhotoUpload('sss-photo', 'sss-preview');
+    this.bindEvents();
+    this.restoreData(); // 恢复草稿数据
+    this.calcAll();
+    // 启动自动保存（每2秒）
+    setInterval(() => this.saveData(), 2000);
+  },
+  bindEvents() {
+    [...this.gInputs, this.targetG, this.minRange, this.maxRange].forEach(el => el.addEventListener('input', () => this.calcAll()));
+    [...this.longInputs, ...this.transInputs, ...this.longElInputs, ...this.transElInputs, ...this.bondInputs, this.stdLong, this.stdTrans].forEach(el => {
+      el.addEventListener('input', () => { this.calcTensile(); this.calcElongation(); this.calcBond(); });
+    });
+  },
+  calcAll() {
+    const targetVal = parseFloat(this.targetG.value) || 0;
+    const low6 = targetVal * 0.94, high6 = targetVal * 1.06;
+    const avgLow = parseFloat(this.minRange.value) || 0;
+    const avgHigh = parseFloat(this.maxRange.value) || 0;
+    let sum = 0, count = 0;
+    this.gInputs.forEach(inp => {
+      const mark = inp.nextElementSibling;
+      const val = parseFloat(inp.value);
+      mark.innerHTML = ''; inp.classList.remove('red-text');
+      if (isNaN(val)) return;
+      const real = val / 10;
+      sum += real; count++;
+      if (targetVal) {
+        if (real > high6) { mark.innerHTML = '↑'; inp.classList.add('red-text'); }
+        else if (real < low6) { mark.innerHTML = '↓'; inp.classList.add('red-text'); }
+      }
+    });
+    let avgVal = count ? (sum / count).toFixed(1) : '';
+    this.avgWeight.value = avgVal;
+    this.avgArrow.innerHTML = '';
+    const num = parseFloat(avgVal);
+    if (avgLow && avgHigh && !isNaN(num)) {
+      if (num > avgHigh) this.avgArrow.innerHTML = '↑';
+      else if (num < avgLow) this.avgArrow.innerHTML = '↓';
+    }
+  },
+  calcTensile() {
+    const stdL = parseFloat(this.stdLong.value) || 0;
+    const stdT = parseFloat(this.stdTrans.value) || 0;
+    // 纵向
+    let sL = 0, cL = 0;
+    this.longInputs.forEach(inp => {
+      inp.classList.remove('red-text');
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) { sL += v; cL++; }
+      if (stdL && v < stdL) inp.classList.add('red-text');
+    });
+    const avgL = cL ? (sL / cL).toFixed(1) : '';
+    this.longAvg.value = avgL;
+    this.longAvg.classList.toggle('red-text', stdL && parseFloat(avgL) < stdL);
+    // 横向
+    let sT = 0, cT = 0;
+    this.transInputs.forEach(inp => {
+      inp.classList.remove('red-text');
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) { sT += v; cT++; }
+      if (stdT && v < stdT) inp.classList.add('red-text');
+    });
+    const avgT = cT ? (sT / cT).toFixed(1) : '';
+    this.transAvg.value = avgT;
+    this.transAvg.classList.toggle('red-text', stdT && parseFloat(avgT) < stdT);
+  },
+  calcElongation() {
+    // 纵向
+    let sL = 0, cL = 0;
+    this.longElInputs.forEach(inp => {
+      inp.classList.remove('red-text');
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) { sL += v; cL++; }
+      if (v < 30) inp.classList.add('red-text');
+    });
+    const avgL = cL ? (sL / cL).toFixed(1) : '';
+    this.longElAvg.value = avgL;
+    this.longElAvg.classList.toggle('red-text', parseFloat(avgL) < 30);
+    // 横向
+    let sT = 0, cT = 0;
+    this.transElInputs.forEach(inp => {
+      inp.classList.remove('red-text');
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) { sT += v; cT++; }
+      if (v < 30) inp.classList.add('red-text');
+    });
+    const avgT = cT ? (sT / cT).toFixed(1) : '';
+    this.transElAvg.value = avgT;
+    this.transElAvg.classList.toggle('red-text', parseFloat(avgT) < 30);
+  },
+  calcBond() { this.bondAvg.value = calcAvg(this.bondInputs); },
+  addSItem() {
+    const div = document.createElement('div');
+    div.className = 's-block';
+    div.innerHTML = `
+    <div class="name-row">
+      <input class="sss-sName" placeholder="自定义项目名称">
+      <button class="add-param" onclick="SSS.addSItem()">+新增S参数</button>
+      <button class="del-param" onclick="SSS.delSItem(this)">-删除本组</button>
+    </div>
+    <div class="param-grid">
+      <div class="param-item"><label>计量泵</label><input></div>
+      <div class="param-item"><label>抽吸</label><input></div>
+      <div class="param-item"><label>单体</label><input></div>
+      <div class="param-item"><label>侧吹</label><input></div>
+      <div class="param-item"><label>风温</label><input></div>
+      <div class="param-item"><label>主料</label><input></div>
+      <div class="param-item"><label>色母</label><input></div>
+      <div class="param-item"><label>填充</label><input></div>
+      <div class="param-item"><label>其他</label><input></div>
+    </div>`;
+    this.paramWrap.appendChild(div);
+  },
+  delSItem(btn) {
+    const all = document.querySelectorAll('#sss-paramWrap .s-block');
+    if (all.length > 1) btn.closest('.s-block').remove();
+  },
+  // 获取完整表单数据
+  getFormData() {
+    return {
+      date: document.getElementById('sss-date').value,
+      line: document.getElementById('sss-line').value,
+      team: document.getElementById('sss-team').value,
+      leader: document.getElementById('sss-leader').value,
+      checker: document.getElementById('sss-checker').value,
+      spec: document.getElementById('sss-spec').value,
+      minRange: this.minRange.value,
+      maxRange: this.maxRange.value,
+      targetG: this.targetG.value,
+      avgWeight: this.avgWeight.value,
+      gInputs: Array.from(this.gInputs).map(i => i.value),
+      stdLong: this.stdLong.value,
+      stdTrans: this.stdTrans.value,
+      longAvg: this.longAvg.value,
+      transAvg: this.transAvg.value,
+      longElAvg: this.longElAvg.value,
+      transElAvg: this.transElAvg.value,
+      longInputs: Array.from(this.longInputs).map(i => i.value),
+      transInputs: Array.from(this.transInputs).map(i => i.value),
+      longElInputs: Array.from(this.longElInputs).map(i => i.value),
+      transElInputs: Array.from(this.transElInputs).map(i => i.value),
+      bondInputs: Array.from(this.bondInputs).map(i => i.value),
+      bondAvg: this.bondAvg.value,
+      sizeInputs: Array.from(document.querySelectorAll('.sss-size')).map(i => i.value),
+      defectInputs: Array.from(document.querySelectorAll('.sss .bad-item input')).map(i => i.value),
+      commonParams: Array.from(document.querySelectorAll('#sss .param-grid:not(#sss-paramWrap .param-grid) input')).map(i => i.value),
+      sBlocks: Array.from(document.querySelectorAll('#sss-paramWrap .s-block')).map(block => ({
+        name: block.querySelector('.sss-sName').value,
+        params: Array.from(block.querySelectorAll('.param-grid input')).map(i => i.value)
+      }))
+    };
+  },
+  // 回填表单数据
+  fillFormData(data) {
+    document.getElementById('sss-date').value = data.date || '';
+    document.getElementById('sss-line').value = data.line || '';
+    document.getElementById('sss-team').value = data.team || '';
+    document.getElementById('sss-leader').value = data.leader || '';
+    document.getElementById('sss-checker').value = data.checker || '';
+    document.getElementById('sss-spec').value = data.spec || '';
+    this.minRange.value = data.minRange || '';
+    this.maxRange.value = data.maxRange || '';
+    this.targetG.value = data.targetG || '';
+    
+    if (data.gInputs) data.gInputs.forEach((val, i) => { if(this.gInputs[i]) this.gInputs[i].value = val; });
+    
+    this.stdLong.value = data.stdLong || '';
+    this.stdTrans.value = data.stdTrans || '';
+    if (data.longInputs) data.longInputs.forEach((val, i) => { if(this.longInputs[i]) this.longInputs[i].value = val; });
+    if (data.transInputs) data.transInputs.forEach((val, i) => { if(this.transInputs[i]) this.transInputs[i].value = val; });
+    if (data.longElInputs) data.longElInputs.forEach((val, i) => { if(this.longElInputs[i]) this.longElInputs[i].value = val; });
+    if (data.transElInputs) data.transElInputs.forEach((val, i) => { if(this.transElInputs[i]) this.transElInputs[i].value = val; });
+    if (data.bondInputs) data.bondInputs.forEach((val, i) => { if(this.bondInputs[i]) this.bondInputs[i].value = val; });
+    
+    const sizeInputs = document.querySelectorAll('.sss-size');
+    if (data.sizeInputs) data.sizeInputs.forEach((val, i) => { if(sizeInputs[i]) sizeInputs[i].value = val; });
+    
+    const defectInputs = document.querySelectorAll('.sss .bad-item input');
+    if (data.defectInputs) data.defectInputs.forEach((val, i) => { if(defectInputs[i]) defectInputs[i].value = val; });
+    
+    const commonParams = document.querySelectorAll('#sss .param-grid:not(#sss-paramWrap .param-grid) input');
+    if (data.commonParams) data.commonParams.forEach((val, i) => { if(commonParams[i]) commonParams[i].value = val; });
+    
+    // 恢复S参数块
+    if (data.sBlocks && data.sBlocks.length > 0) {
+      while (this.paramWrap.firstChild) this.paramWrap.removeChild(this.paramWrap.firstChild);
+      data.sBlocks.forEach(block => {
+        this.addSItem();
+        const lastBlock = this.paramWrap.lastChild;
+        lastBlock.querySelector('.sss-sName').value = block.name || '';
+        const blockInputs = lastBlock.querySelectorAll('.param-grid input');
+        block.params.forEach((val, i) => { if(blockInputs[i]) blockInputs[i].value = val; });
+      });
+    }
+    
+    this.calcAll();
+    this.calcTensile();
+    this.calcElongation();
+    this.calcBond();
+  },
+  // 恢复草稿数据
+  restoreData() {
+    const data = JSON.parse(localStorage.getItem('sss_report_data') || '{}');
+    if (!data) return;
+    this.fillFormData(data);
+  },
+  // 保存草稿数据
+  saveData() {
+    const data = this.getFormData();
+    localStorage.setItem('sss_report_data', JSON.stringify(data));
+  },
+  clearWeight() {
+    this.gInputs.forEach(i => { i.value = ''; i.classList.remove('red-text'); i.nextElementSibling.innerHTML = ''; });
+    this.avgWeight.value = ''; this.avgArrow.innerHTML = '';
+    this.targetG.value = ''; this.minRange.value = ''; this.maxRange.value = '';
+  },
+  clearPhysical() {
+    this.stdLong.value = ''; this.stdTrans.value = '';
+    [...this.longInputs, ...this.transInputs, ...this.longElInputs, ...this.transElInputs, ...this.bondInputs].forEach(i => {
+      i.value = ''; i.classList.remove('red-text');
+    });
+    this.longAvg.value = ''; this.transAvg.value = ''; this.longElAvg.value = ''; this.transElAvg.value = ''; this.bondAvg.value = '';
+  },
+  clearSize() { document.querySelectorAll('.sss-size').forEach(i => i.value = ''); },
+  clearDefect() { document.querySelectorAll('.sss .bad-item input').forEach(i => i.value = ''); },
+  clearParam() {
+    document.querySelectorAll('#sss-paramWrap input').forEach(i => i.value = '');
+    while (this.paramWrap.children.length > 1) this.paramWrap.lastChild.remove();
+  },
+  clearPhoto() { document.getElementById('sss-preview').style.display = 'none'; document.getElementById('sss-photo').value = ''; },
+  // 使用优化后的截图函数
+  async saveAsImage() {
+    const imgBase64 = await captureReport('sss', 'SSS无纺布检测表', 'SSS');
+    const billNo = generateBillNo('SSS');
+    const formData = this.getFormData();
+    
+    // 保存到历史记录
+    saveHistoryRecord('SSS', billNo, formData, imgBase64);
+    
+    // 更新单据号显示
+    this.billNoEl.textContent = `单据号：${billNo}`;
+    
+    // 下载图片
+    const a = document.createElement('a');
+    a.download = `SSS无纺布检测表_${billNo}.png`;
+    a.href = imgBase64;
+    a.click();
+    
+    this.modal.style.display = 'flex';
+  },
+  confirmClear() {
+    this.clearWeight(); this.clearPhysical(); this.clearSize(); this.clearDefect(); this.clearParam(); this.clearPhoto();
+    document.getElementById('sss-date').value = ''; document.getElementById('sss-line').value = '';
+    document.getElementById('sss-team').value = ''; document.getElementById('sss-leader').value = '';
+    document.getElementById('sss-checker').value = ''; document.getElementById('sss-spec').value = '';
+    // 清空本地存储
+    localStorage.removeItem('sss_report_data');
+    this.billNoEl.textContent = '单据号：未归档';
+    this.modal.style.display = 'none';
+  },
+  cancelClear() { this.modal.style.display = 'none'; }
+};
+// ==================== SMS报表逻辑 ====================
+const SMS = {
+  init() {
+    this.gInputs = document.querySelectorAll('.sms-g');
+    this.avgWeight = document.getElementById('sms-avgWeight');
+    this.avgArrow = document.getElementById('sms-avgArrow');
+    this.targetG = document.getElementById('sms-targetG');
+    this.minRange = document.getElementById('sms-minRange');
+    this.maxRange = document.getElementById('sms-maxRange');
+    this.stdLong = document.getElementById('sms-stdLong');
+    this.stdTrans = document.getElementById('sms-stdTrans');
+    this.stdWater = document.getElementById('sms-stdWater');
+    this.stdBurst = document.getElementById('sms-stdBurst');
+    this.stdAir = document.getElementById('sms-stdAir');
+    this.longInputs = document.querySelectorAll('.sms-long');
+    this.longAvg = document.querySelector('.sms-longAvg');
+    this.transInputs = document.querySelectorAll('.sms-trans');
+    this.transAvg = document.querySelector('.sms-transAvg');
+    this.longElInputs = document.querySelectorAll('.sms-longEl');
+    this.longElAvg = document.querySelector('.sms-longElAvg');
+    this.transElInputs = document.querySelectorAll('.sms-transEl');
+    this.transElAvg = document.querySelector('.sms-transElAvg');
+    this.bondInputs = document.querySelectorAll('.sms-bond');
+    this.bondAvg = document.querySelector('.sms-bondAvg');
+    this.waterInputs = document.querySelectorAll('.sms-water');
+    this.waterAvg = document.querySelector('.sms-waterAvg');
+    this.burstInputs = document.querySelectorAll('.sms-burst');
+    this.burstAvg = document.querySelector('.sms-burstAvg');
+    this.airInputs = document.querySelectorAll('.sms-air');
+    this.airAvg = document.querySelector('.sms-airAvg');
+    this.paramWrap = document.getElementById('sms-paramWrap');
+    this.modal = document.getElementById('sms-modal');
+    this.billNoEl = document.getElementById('sms-billNo');
+    initPhotoUpload('sms-photo', 'sms-preview');
+    this.bindEvents();
+    this.restoreData(); // 恢复草稿数据
+    this.calcAll();
+    // 启动自动保存（每2秒）
+    setInterval(() => this.saveData(), 2000);
+  },
+  bindEvents() {
+    [...this.gInputs, this.targetG, this.minRange, this.maxRange].forEach(el => el.addEventListener('input', () => this.calcAll()));
+    const allPerf = [...this.longInputs, ...this.transInputs, ...this.longElInputs, ...this.transElInputs, ...this.bondInputs, ...this.waterInputs, ...this.burstInputs, ...this.airInputs, this.stdLong, this.stdTrans, this.stdWater, this.stdBurst, this.stdAir];
+    allPerf.forEach(el => el.addEventListener('input', () => {
+      this.calcTensile(); this.calcElongation(); this.calcBond(); this.calcWater(); this.calcBurst(); this.calcAir();
+    }));
+  },
+  calcAll() {
+    const targetVal = parseFloat(this.targetG.value) || 0;
+    const low6 = targetVal * 0.94, high6 = targetVal * 1.06;
+    const avgLow = parseFloat(this.minRange.value) || 0;
+    const avgHigh = parseFloat(this.maxRange.value) || 0;
+    let sum = 0, count = 0;
+    this.gInputs.forEach(inp => {
+      const mark = inp.nextElementSibling;
+      const val = parseFloat(inp.value);
+      mark.innerHTML = ''; inp.classList.remove('red-text');
+      if (isNaN(val)) return;
+      const real = val / 10;
+      sum += real; count++;
+      if (targetVal) {
+        if (real > high6) { mark.innerHTML = '↑'; inp.classList.add('red-text'); }
+        else if (real < low6) { mark.innerHTML = '↓'; inp.classList.add('red-text'); }
+      }
+    });
+    let avgVal = count ? (sum / count).toFixed(1) : '';
+    this.avgWeight.value = avgVal;
+    this.avgArrow.innerHTML = '';
+    const num = parseFloat(avgVal);
+    if (avgLow && avgHigh && !isNaN(num)) {
+      if (num > avgHigh) this.avgArrow.innerHTML = '↑';
+      else if (num < avgLow) this.avgArrow.innerHTML = '↓';
+    }
+  },
+  calcTensile() {
+    const stdL = parseFloat(this.stdLong.value) || 0;
+    const stdT = parseFloat(this.stdTrans.value) || 0;
+    // 纵向
+    let sL = 0, cL = 0;
+    this.longInputs.forEach(inp => {
+      inp.classList.remove('red-text');
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) { sL += v; cL++; }
+      if (stdL && v < stdL) inp.classList.add('red-text');
+    });
+    const avgL = cL ? (sL / cL).toFixed(1) : '';
+    this.longAvg.value = avgL;
+    this.longAvg.classList.toggle('red-text', stdL && parseFloat(avgL) < stdL);
+    // 横向
+    let sT = 0, cT = 0;
+    this.transInputs.forEach(inp => {
+      inp.classList.remove('red-text');
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) { sT += v; cT++; }
+      if (stdT && v < stdT) inp.classList.add('red-text');
+    });
+    const avgT = cT ? (sT / cT).toFixed(1) : '';
+    this.transAvg.value = avgT;
+    this.transAvg.classList.toggle('red-text', stdT && parseFloat(avgT) < stdT);
+  },
+  calcElongation() {
+    // 纵向
+    let sL = 0, cL = 0;
+    this.longElInputs.forEach(inp => {
+      inp.classList.remove('red-text');
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) { sL += v; cL++; }
+      if (v < 30) inp.classList.add('red-text');
+    });
+    const avgL = cL ? (sL / cL).toFixed(1) : '';
+    this.longElAvg.value = avgL;
+    this.longElAvg.classList.toggle('red-text', parseFloat(avgL) < 30);
+    // 横向
+    let sT = 0, cT = 0;
+    this.transElInputs.forEach(inp => {
+      inp.classList.remove('red-text');
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) { sT += v; cT++; }
+      if (v < 30) inp.classList.add('red-text');
+    });
+    const avgT = cT ? (sT / cT).toFixed(1) : '';
+    this.transElAvg.value = avgT;
+    this.transElAvg.classList.toggle('red-text', parseFloat(avgT) < 30);
+  },
+  calcBond() { this.bondAvg.value = calcAvg(this.bondInputs); },
+  calcWater() {
+    const std = parseFloat(this.stdWater.value) || 0;
+    let sum = 0, count = 0;
+    this.waterInputs.forEach(inp => {
+      inp.classList.remove('red-text');
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) { sum += v; count++; }
+      if (std && v <= std) inp.classList.add('red-text');
+    });
+    const avg = count ? (sum / count).toFixed(1) : '';
+    this.waterAvg.value = avg;
+    this.waterAvg.classList.toggle('red-text', std && parseFloat(avg) <= std);
+  },
+  calcBurst() {
+    const std = parseFloat(this.stdBurst.value) || 0;
+    let sum = 0, count = 0;
+    this.burstInputs.forEach(inp => {
+      inp.classList.remove('red-text');
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) { sum += v; count++; }
+      if (std && v <= std) inp.classList.add('red-text');
+    });
+    const avg = count ? (sum / count).toFixed(1) : '';
+    this.burstAvg.value = avg;
+    this.burstAvg.classList.toggle('red-text', std && parseFloat(avg) <= std);
+  },
+  calcAir() {
+    const std = parseFloat(this.stdAir.value) || 0;
+    let sum = 0, count = 0;
+    this.airInputs.forEach(inp => {
+      inp.classList.remove('red-text');
+      const v = parseFloat(inp.value);
+      if (!isNaN(v)) { sum += v; count++; }
+      if (std && v <= std) inp.classList.add('red-text');
+    });
+    const avg = count ? (sum / count).toFixed(1) : '';
+    this.airAvg.value = avg;
+    this.airAvg.classList.toggle('red-text', std && parseFloat(avg) <= std);
+  },
+  addSItem() {
+    const div = document.createElement('div');
+    div.className = 's-block';
+    div.innerHTML = `
+    <div class="name-row">
+      <input class="sms-sName" placeholder="自定义项目名称">
+      <button class="add-param" onclick="SMS.addSItem()">+新增S参数</button>
+      <button class="del-param" onclick="SMS.delSItem(this)">-删除本组</button>
+    </div>
+    <div class="param-grid">
+      <div class="param-item"><label>计量泵</label><input></div>
+      <div class="param-item"><label>抽吸</label><input></div>
+      <div class="param-item"><label>单体</label><input></div>
+      <div class="param-item"><label>侧吹</label><input></div>
+      <div class="param-item"><label>风温</label><input></div>
+      <div class="param-item"><label>主料</label><input></div>
+      <div class="param-item"><label>色母</label><input></div>
+      <div class="param-item"><label>填充</label><input></div>
+      <div class="param-item"><label>其他</label><input></div>
+    </div>`;
+    this.paramWrap.appendChild(div);
+  },
+  delSItem(btn) {
+    const all = document.querySelectorAll('#sms-paramWrap .s-block');
+    if (all.length > 1) btn.closest('.s-block').remove();
+  },
+  addMItem() {
+    const div = document.createElement('div');
+    div.className = 'm-block';
+    div.innerHTML = `
+    <div class="name-row">
+      <input class="sms-mName" placeholder="自定义项目名称">
+      <button class="add-param" onclick="SMS.addMItem()">+新增M参数</button>
+      <button class="del-param" onclick="SMS.delMItem(this)">-删除本组</button>
+    </div>
+    <div class="param-grid">
+      <div class="param-item"><label>计量泵</label><input></div>
+      <div class="param-item"><label>抽吸</label><input></div>
+      <div class="param-item"><label>热风</label><input></div>
+      <div class="param-item"><label>主料</label><input></div>
+      <div class="param-item"><label>色母</label><input></div>
+      <div class="param-item"><label>其他</label><input></div>
+    </div>`;
+    this.paramWrap.appendChild(div);
+  },
+  delMItem(btn) {
+    const all = document.querySelectorAll('#sms-paramWrap .m-block');
+    if (all.length > 1) btn.closest('.m-block').remove();
+  },
+  // 获取完整表单数据
+  getFormData() {
+    return {
+      date: document.getElementById('sms-date').value,
+      line: document.getElementById('sms-line').value,
+      team: document.getElementById('sms-team').value,
+      leader: document.getElementById('sms-leader').value,
+      checker: document.getElementById('sms-checker').value,
+      spec: document.getElementById('sms-spec').value,
+      minRange: this.minRange.value,
+      maxRange: this.maxRange.value,
+      targetG: this.targetG.value,
+      avgWeight: this.avgWeight.value,
+      gInputs: Array.from(this.gInputs).map(i => i.value),
+      stdLong: this.stdLong.value,
+      stdTrans: this.stdTrans.value,
+      stdWater: this.stdWater.value,
+      stdBurst: this.stdBurst.value,
+      stdAir: this.stdAir.value,
+      longAvg: this.longAvg.value,
+      transAvg: this.transAvg.value,
+      longElAvg: this.longElAvg.value,
+      transElAvg: this.transElAvg.value,
+      bondAvg: this.bondAvg.value,
+      waterAvg: this.waterAvg.value,
+      burstAvg: this.burstAvg.value,
+      airAvg: this.airAvg.value,
+      longInputs: Array.from(this.longInputs).map(i => i.value),
+      transInputs: Array.from(this.transInputs).map(i => i.value),
+      longElInputs: Array.from(this.longElInputs).map(i => i.value),
+      transElInputs: Array.from(this.transElInputs).map(i => i.value),
+      bondInputs: Array.from(this.bondInputs).map(i => i.value),
+      waterInputs: Array.from(this.waterInputs).map(i => i.value),
+      burstInputs: Array.from(this.burstInputs).map(i => i.value),
+      airInputs: Array.from(this.airInputs).map(i => i.value),
+      sizeInputs: Array.from(document.querySelectorAll('.sms-size')).map(i => i.value),
+      defectInputs: Array.from(document.querySelectorAll('.sms .bad-item input')).map(i => i.value),
+      commonParams: Array.from(document.querySelectorAll('#sms .param-grid:not(#sms-paramWrap .param-grid) input')).map(i => i.value),
+      sBlocks: Array.from(document.querySelectorAll('#sms-paramWrap .s-block')).map(block => ({
+        name: block.querySelector('.sms-sName').value,
+        params: Array.from(block.querySelectorAll('.param-grid input')).map(i => i.value)
+      })),
+      mBlocks: Array.from(document.querySelectorAll('#sms-paramWrap .m-block')).map(block => ({
+        name: block.querySelector('.sms-mName').value,
+        params: Array.from(block.querySelectorAll('.param-grid input')).map(i => i.value)
+      }))
+    };
+  },
+  // 回填表单数据
+  fillFormData(data) {
+    document.getElementById('sms-date').value = data.date || '';
+    document.getElementById('sms-line').value = data.line || '';
+    document.getElementById('sms-team').value = data.team || '';
+    document.getElementById('sms-leader').value = data.leader || '';
+    document.getElementById('sms-checker').value = data.checker || '';
+    document.getElementById('sms-spec').value = data.spec || '';
+    this.minRange.value = data.minRange || '';
+    this.maxRange.value = data.maxRange || '';
+    this.targetG.value = data.targetG || '';
+    
+    if (data.gInputs) data.gInputs.forEach((val, i) => { if(this.gInputs[i]) this.gInputs[i].value = val; });
+    
+    this.stdLong.value = data.stdLong || '';
+    this.stdTrans.value = data.stdTrans || '';
+    this.stdWater.value = data.stdWater || '';
+    this.stdBurst.value = data.stdBurst || '';
+    this.stdAir.value = data.stdAir || '';
+    if (data.longInputs) data.longInputs.forEach((val, i) => { if(this.longInputs[i]) this.longInputs[i].value = val; });
+    if (data.transInputs) data.transInputs.forEach((val, i) => { if(this.transInputs[i]) this.transInputs[i].value = val; });
+    if (data.longElInputs) data.longElInputs.forEach((val, i) => { if(this.longElInputs[i]) this.longElInputs[i].value = val; });
+    if (data.transElInputs) data.transElInputs.forEach((val, i) => { if(this.transElInputs[i]) this.transElInputs[i].value = val; });
+    if (data.bondInputs) data.bondInputs.forEach((val, i) => { if(this.bondInputs[i]) this.bondInputs[i].value = val; });
+    if (data.waterInputs) data.waterInputs.forEach((val, i) => { if(this.waterInputs[i]) this.waterInputs[i].value = val; });
+    if (data.burstInputs) data.burstInputs.forEach((val, i) => { if(this.burstInputs[i]) this.burstInputs[i].value = val; });
+    if (data.airInputs) data.airInputs.forEach((val, i) => { if(this.airInputs[i]) this.airInputs[i].value = val; });
+    
+    const sizeInputs = document.querySelectorAll('.sms-size');
+    if (data.sizeInputs) data.sizeInputs.forEach((val, i) => { if(sizeInputs[i]) sizeInputs[i].value = val; });
+    
+    const defectInputs = document.querySelectorAll('.sms .bad-item input');
+    if (data.defectInputs) data.defectInputs.forEach((val, i) => { if(defectInputs[i]) defectInputs[i].value = val; });
+    
+    const commonParams = document.querySelectorAll('#sms .param-grid:not(#sms-paramWrap .param-grid) input');
+    if (data.commonParams) data.commonParams.forEach((val, i) => { if(commonParams[i]) commonParams[i].value = val; });
+    
+    // 恢复S参数块
+    if (data.sBlocks && data.sBlocks.length > 0) {
+      const sBlocks = this.paramWrap.querySelectorAll('.s-block');
+      sBlocks.forEach(b => b.remove());
+      data.sBlocks.forEach(block => {
+        this.addSItem();
+        const lastBlock = this.paramWrap.querySelector('.s-block:last-child');
+        lastBlock.querySelector('.sms-sName').value = block.name || '';
+        const blockInputs = lastBlock.querySelectorAll('.param-grid input');
+        block.params.forEach((val, i) => { if(blockInputs[i]) blockInputs[i].value = val; });
+      });
+    }
+    
+    // 恢复M参数块
+    if (data.mBlocks && data.mBlocks.length > 0) {
+      const mBlocks = this.paramWrap.querySelectorAll('.m-block');
+      mBlocks.forEach(b => b.remove());
+      data.mBlocks.forEach(block => {
+        this.addMItem();
+        const lastBlock = this.paramWrap.querySelector('.m-block:last-child');
+        lastBlock.querySelector('.sms-mName').value = block.name || '';
+        const blockInputs = lastBlock.querySelectorAll('.param-grid input');
+        block.params.forEach((val, i) => { if(blockInputs[i]) blockInputs[i].value = val; });
+      });
+    }
+    
+    this.calcAll();
+    this.calcTensile();
+    this.calcElongation();
+    this.calcBond();
+    this.calcWater();
+    this.calcBurst();
+    this.calcAir();
+  },
+  // 恢复草稿数据
+  restoreData() {
+    const data = JSON.parse(localStorage.getItem('sms_report_data') || '{}');
+    if (!data) return;
+    this.fillFormData(data);
+  },
+  // 保存草稿数据
+  saveData() {
+    const data = this.getFormData();
+    localStorage.setItem('sms_report_data', JSON.stringify(data));
+  },
+  clearWeight() {
+    this.gInputs.forEach(i => { i.value = ''; i.classList.remove('red-text'); i.nextElementSibling.innerHTML = ''; });
+    this.avgWeight.value = ''; this.avgArrow.innerHTML = '';
+    this.targetG.value = ''; this.minRange.value = ''; this.maxRange.value = '';
+  },
+  clearPhysical() {
+    this.stdLong.value = ''; this.stdTrans.value = ''; this.stdWater.value = ''; this.stdBurst.value = ''; this.stdAir.value = '';
+    const allInputs = [...this.longInputs, ...this.transInputs, ...this.longElInputs, ...this.transElInputs, ...this.bondInputs, ...this.waterInputs, ...this.burstInputs, ...this.airInputs];
+    allInputs.forEach(i => { i.value = ''; i.classList.remove('red-text'); });
+    this.longAvg.value = ''; this.transAvg.value = ''; this.longElAvg.value = ''; this.transElAvg.value = ''; this.bondAvg.value = ''; this.waterAvg.value = ''; this.burstAvg.value = ''; this.airAvg.value = '';
+  },
+  clearSize() { document.querySelectorAll('.sms-size').forEach(i => i.value = ''); },
+  clearDefect() { document.querySelectorAll('.sms .bad-item input').forEach(i => i.value = ''); },
+  clearParam() {
+    document.querySelectorAll('#sms-paramWrap input').forEach(i => i.value = '');
+    let sList = this.paramWrap.querySelectorAll('.s-block');
+    while (sList.length > 1) { sList[1].remove(); sList = this.paramWrap.querySelectorAll('.s-block'); }
+    let mList = this.paramWrap.querySelectorAll('.m-block');
+    while (mList.length > 1) { mList[1].remove(); mList = this.paramWrap.querySelectorAll('.m-block'); }
+  },
+  clearPhoto() { document.getElementById('sms-preview').style.display = 'none'; document.getElementById('sms-photo').value = ''; },
+  // 使用优化后的截图函数
+  async saveAsImage() {
+    const imgBase64 = await captureReport('sms', 'SMS无纺布检测表', 'SMS');
+    const billNo = generateBillNo('SMS');
+    const formData = this.getFormData();
+    
+    // 保存到历史记录
+    saveHistoryRecord('SMS', billNo, formData, imgBase64);
+    
+    // 更新单据号显示
+    this.billNoEl.textContent = `单据号：${billNo}`;
+    
+    // 下载图片
+    const a = document.createElement('a');
+    a.download = `SMS无纺布检测表_${billNo}.png`;
+    a.href = imgBase64;
+    a.click();
+    
+    this.modal.style.display = 'flex';
+  },
+  confirmClear() {
+    this.clearWeight(); this.clearPhysical(); this.clearSize(); this.clearDefect(); this.clearParam(); this.clearPhoto();
+    document.getElementById('sms-date').value = ''; document.getElementById('sms-line').value = '';
+    document.getElementById('sms-team').value = ''; document.getElementById('sms-leader').value = '';
+    document.getElementById('sms-checker').value = ''; document.getElementById('sms-spec').value = '';
+    // 清空本地存储
+    localStorage.removeItem('sms_report_data');
+    this.billNoEl.textContent = '单据号：未归档';
+    this.modal.style.display = 'none';
+  },
+  cancelClear() { this.modal.style.display = 'none'; }
+};
+// 页面初始化
+window.onload = function() {
+  LM.init();
+  SSS.init();
+  SMS.init();
+  
+  // 绑定历史筛选输入事件
+  ['filter-billNo', 'filter-date', 'filter-line', 'filter-team', 'filter-checker', 'filter-spec'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.addEventListener('input', refreshHistoryList);
+  });
+};
+</script>
+</body>
+</html>
